@@ -1,0 +1,152 @@
+<UserControl x:Class="WoollyDesk.App.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="356" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,14,8" Padding="16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="2,0,2,10">
+                    <TextBlock Text="操作记录" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                    <Button Content="刷新" Command="{Binding RefreshCommand}" Style="{StaticResource GhostButtonStyle}"
+                            HorizontalAlignment="Right" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <ListBox ItemsSource="{Binding Entries}"
+                             SelectedItem="{Binding SelectedEntry}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ItemContainerStyle="{StaticResource SelectableItemStyle}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="{Binding KindText}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource InkBrush}" />
+                                        <Border CornerRadius="8" Padding="7,2" Background="#F5F2EC" HorizontalAlignment="Right">
+                                            <TextBlock Text="{Binding StateText}" FontSize="10" Foreground="{Binding StateBrush}" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding FullTimeText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding SummaryText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock Text="暂无历史记录。" FontSize="11.5" Foreground="#A8AFA9"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding HasEntries, Converter={StaticResource InverseBoolToVisibility}}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="0,0,0,8" Padding="18">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="事务详情" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="{Binding SelectedEntry.FullTimeText}" FontSize="10.5"
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Button Content="撤销整笔事务" Command="{Binding UndoTransactionCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                ToolTip="按该事务的原始状态快照，恢复其中所有文件夹"
+                                AutomationProperties.AutomationId="HistoryUndoButton" />
+                        <Button Content="恢复该条目原始配置" Command="{Binding RestoreOriginalCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
+                                ToolTip="使用所选文件夹在该次操作前的快照进行恢复"
+                                AutomationProperties.AutomationId="HistoryRestoreButton" />
+                        <Button Content="恢复 Windows 默认图标" Command="{Binding ResetDefaultCommand}"
+                                Style="{StaticResource DangerButtonStyle}" Margin="8,0,0,0"
+                                ToolTip="移除所选文件夹的 IconResource，保留 desktop.ini 其他设置"
+                                AutomationProperties.AutomationId="HistoryResetButton" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Grid.Row="1" Text="{Binding SelectedEntry.NoteText}" FontSize="10.5"
+                           Foreground="#8A6D3B" Margin="0,8,0,0"
+                           Visibility="{Binding SelectedEntry.HasNote, Converter={StaticResource BoolToVisibility}}" />
+
+                <Grid Grid.Row="2" Margin="0,10,0,0">
+                    <ListBox ItemsSource="{Binding SelectedEntry.Items}"
+                             SelectedItem="{Binding SelectedItem}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ItemContainerStyle="{StaticResource SelectableItemStyle}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Grid>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding FolderName}" FontSize="12.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource InkBrush}" />
+                                            <TextBlock Text="{Binding FullPath}" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                                                       Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="{Binding StateBrush}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Top" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                        <TextBlock Text="操作前：" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{Binding OriginalText}" FontSize="10" Foreground="#6F7672"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="300"
+                                                   ToolTip="{Binding OriginalText}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <TextBlock Text="结果：" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{Binding TargetText}" FontSize="10" Foreground="#6F7672"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="300"
+                                                   ToolTip="{Binding TargetText}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ErrorText}" FontSize="10.5" Foreground="#A25757"
+                                               Margin="0,5,0,0" TextWrapping="Wrap"
+                                               Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock Text="从左侧选择一条事务查看详情，再选择具体文件夹执行恢复。"
+                               FontSize="11.5" Foreground="#A8AFA9"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedEntry}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <TextBlock Grid.Row="3" FontSize="10.5" Foreground="#A8AFA9" Margin="0,10,0,0" TextWrapping="Wrap"
+                           Text="三种恢复操作互不相同：撤销整笔事务会恢复事务涉及的全部文件夹；恢复该条目原始配置只处理所选文件夹；恢复默认图标仅移除图标配置并保留其他 desktop.ini 设置。" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

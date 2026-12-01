@@ -1,0 +1,162 @@
+<UserControl x:Class="WoollyDesk.App.Views.AiMatchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="开始智能匹配" Command="{Binding AnalyzeCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        AutomationProperties.AutomationId="AiAnalyzeButton" />
+                <Button Content="全部接受" Command="{Binding AcceptAllCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
+                        AutomationProperties.AutomationId="AiAcceptAllButton" />
+                <Button Content="去桌面管理应用" Command="{Binding GoDesktopCommand}"
+                        Style="{StaticResource GhostButtonStyle}" Margin="4,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border Style="{StaticResource ChipBorderStyle}" Background="#F1ECF7" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding ProviderStatus}" FontSize="10.5" Foreground="#63527A" />
+                </Border>
+                <Button Content="AI 设置" Command="{Binding GoSettingsCommand}"
+                        Style="{StaticResource GhostButtonStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1" Background="#FBF7EC" CornerRadius="12" Padding="14,10" Margin="0,0,0,12"
+                Visibility="{Binding HasAiMessage, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding AiMessage}" FontSize="11" Foreground="#7A6636" TextWrapping="Wrap" />
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="16,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="172" />
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="62" />
+                        <ColumnDefinition Width="1.2*" />
+                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="142" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="文件夹" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="1" Text="分类" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="2" Text="来源" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="3" Text="置信度" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="4" Text="推荐原因" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="5" Text="状态" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="6" Text="操作" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Suggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid MinHeight="58">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="172" />
+                                            <ColumnDefinition Width="92" />
+                                            <ColumnDefinition Width="62" />
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="88" />
+                                            <ColumnDefinition Width="142" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,8,10,8">
+                                            <TextBlock Text="{Binding FolderName}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource InkBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+
+                                        <ComboBox Grid.Column="1" Width="158" HorizontalAlignment="Left"
+                                                  Style="{StaticResource ComboBoxStyle}"
+                                                  ItemsSource="{Binding DataContext.Categories, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+
+                                        <Border Grid.Column="2" Style="{StaticResource ChipBorderStyle}"
+                                                Background="#F5F2EC" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SourceText}" FontSize="10" Foreground="#6F7672" />
+                                        </Border>
+
+                                        <TextBlock Grid.Column="3" Text="{Binding ConfidenceText}" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="4" Text="{Binding Reason}" FontSize="10.5"
+                                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0" MaxHeight="44" />
+
+                                        <TextBlock Grid.Column="5" Text="{Binding StatusText}" FontSize="10.5"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#8A6D3B" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAccepted}" Value="True">
+                                                            <Setter Property="Foreground" Value="#4E6B58" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsRejected}" Value="True">
+                                                            <Setter Property="Foreground" Value="#A8AFA9" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="接受"
+                                                    Command="{Binding DataContext.AcceptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="10,5"
+                                                    IsEnabled="{Binding CanAccept}" />
+                                            <Button Content="忽略"
+                                                    Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    Padding="8,5"
+                                                    IsEnabled="{Binding IsPending}" />
+                                        </StackPanel>
+
+                                        <Border Grid.ColumnSpan="7" Height="1" Background="{StaticResource LineBrush}"
+                                                VerticalAlignment="Bottom" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <TextBlock Text="还没有建议。点击「开始智能匹配」，本地规则会先处理，AI 只补充无法判断的文件夹。"
+                               FontSize="11.5" Foreground="#A8AFA9" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460"
+                               TextAlignment="Center"
+                               Visibility="{Binding HasSuggestions, Converter={StaticResource InverseBoolToVisibility}}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="4,10,4,0">
+            <TextBlock FontSize="10.5" Foreground="#A8AFA9">
+                <Run Text="{Binding PendingCount, Mode=OneWay}" />
+                <Run Text=" 条待确认 · " />
+                <Run Text="{Binding AcceptedCount, Mode=OneWay}" />
+                <Run Text=" 条已接受" />
+            </TextBlock>
+            <TextBlock Text="只发送文件夹名称与分类描述 · 不发送路径、文件内容或图片 · 建议不会自动修改桌面"
+                       FontSize="10.5" Foreground="#A8AFA9" HorizontalAlignment="Right" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WoollyDesk.App/WoollyDesk.App.csproj" />
+    <Project Path="src/WoollyDesk.Application/WoollyDesk.Application.csproj" />
+    <Project Path="src/WoollyDesk.Domain/WoollyDesk.Domain.csproj" />
+    <Project Path="src/WoollyDesk.Infrastructure/WoollyDesk.Infrastructure.csproj" />
+    <Project Path="src/WoollyDesk.Windows/WoollyDesk.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WoollyDesk.Application.Tests/WoollyDesk.Application.Tests.csproj" />
+    <Project Path="tests/WoollyDesk.Domain.Tests/WoollyDesk.Domain.Tests.csproj" />
+    <Project Path="tests/WoollyDesk.Security.Tests/WoollyDesk.Security.Tests.csproj" />
+    <Project Path="tests/WoollyDesk.Testing/WoollyDesk.Testing.csproj" />
+    <Project Path="tests/WoollyDesk.Windows.Tests/WoollyDesk.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/WoollyDesk.DevHarness/WoollyDesk.DevHarness.csproj" />
+  </Folder>
+</Solution>

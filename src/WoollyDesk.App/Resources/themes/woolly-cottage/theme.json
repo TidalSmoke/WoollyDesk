@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "id": "woolly-cottage",
+  "name": "绒绒小屋",
+  "version": "1.0.1",
+  "author": "WoollyFolders",
+  "description": "十款羊毛毡小动物主题文件夹图标，含 1024px 透明 PNG 与 16-256px 多尺寸 ICO。",
+  "categories": {
+    "study": "ico/folder_study.ico",
+    "project": "ico/folder_project.ico",
+    "games": "ico/folder_games.ico",
+    "tools": "ico/folder_tools.ico",
+    "documents": "ico/folder_documents.ico",
+    "art": "ico/folder_art.ico",
+    "music": "ico/folder_music.ico",
+    "video": "ico/folder_video.ico",
+    "collection": "ico/folder_collection.ico",
+    "temporary": "ico/folder_temporary.ico"
+  },
+  "preview_light": "previews/light.png",
+  "preview_dark": "previews/dark.png",
+  "seasonal_tags": [],
+  "holiday_tags": []
+}

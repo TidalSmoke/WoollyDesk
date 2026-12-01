@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>WoollyDesk.DevHarness</RootNamespace>
+    <AssemblyName>WoollyDesk.DevHarness</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WoollyDesk.Domain\WoollyDesk.Domain.csproj" />
+    <ProjectReference Include="..\..\src\WoollyDesk.Application\WoollyDesk.Application.csproj" />
+    <ProjectReference Include="..\..\src\WoollyDesk.Infrastructure\WoollyDesk.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\WoollyDesk.Windows\WoollyDesk.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\src\WoollyDesk.App\Resources\themes\**\*.*"
+          Link="Resources\themes\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

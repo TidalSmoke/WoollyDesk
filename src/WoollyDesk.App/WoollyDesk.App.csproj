@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>WoollyDesk.App</RootNamespace>
+    <AssemblyName>WoollyDesk.App</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>0.5.0</Version>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <AssemblyTitle>绒绒桌面 WoollyDesk</AssemblyTitle>
+    <Product>WoollyDesk</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WoollyDesk.Domain\WoollyDesk.Domain.csproj" />
+    <ProjectReference Include="..\WoollyDesk.Application\WoollyDesk.Application.csproj" />
+    <ProjectReference Include="..\WoollyDesk.Infrastructure\WoollyDesk.Infrastructure.csproj" />
+    <ProjectReference Include="..\WoollyDesk.Windows\WoollyDesk.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Resources\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Remove="Assets\app.ico" />
+    <None Remove="Assets\app-logo.png" />
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app-logo.png" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,88 @@
+<UserControl x:Class="WoollyDesk.App.Views.ThemeCenterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="导入主题包 (.zip)" Command="{Binding ImportCommand}" Style="{StaticResource PrimaryButtonStyle}"
+                        AutomationProperties.AutomationId="ThemeImportButton" />
+                <Button Content="刷新" Command="{Binding RefreshCommand}" Style="{StaticResource GhostButtonStyle}" Margin="6,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="当前主题：" FontSize="11.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding CurrentThemeText}" FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ThemeCount, StringFormat=' · 已安装 {0} 个'}" FontSize="11.5"
+                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Cards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="318" Margin="0,0,16,16" Style="{StaticResource CardStyle}" Padding="16">
+                                <StackPanel>
+                                    <Border Height="152" CornerRadius="14" ClipToBounds="True" Background="#F3F0EA">
+                                        <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                                    </Border>
+
+                                    <Grid Margin="0,12,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource InkBrush}" />
+                                            <TextBlock Text="{Binding VersionText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
+                                                       Margin="0,3,0,0" />
+                                        </StackPanel>
+                                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top">
+                                            <Border Style="{StaticResource ChipBorderStyle}" Background="#F3F0EA">
+                                                <TextBlock Text="{Binding BadgeText}" FontSize="10" Foreground="#6F7672" />
+                                            </Border>
+                                            <Border Style="{StaticResource ChipBorderStyle}" Background="{StaticResource MintBrush}"
+                                                    Margin="0,6,0,0"
+                                                    Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="使用中" FontSize="10" Foreground="#3F5A49" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding CategoryText}" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,10,0,0" />
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Content="使用此主题"
+                                                Command="{Binding DataContext.UseThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                IsEnabled="{Binding CanUse}" />
+                                        <Button Content="移除"
+                                                Command="{Binding DataContext.RemoveThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource DangerButtonStyle}"
+                                                Margin="8,0,0,0"
+                                                Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock Text="尚未安装任何主题。点击「导入主题包」添加。"
+                       FontSize="12" Foreground="#A8AFA9" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding HasThemes, Converter={StaticResource InverseBoolToVisibility}}" />
+        </Grid>
+    </Grid>
+</UserControl>

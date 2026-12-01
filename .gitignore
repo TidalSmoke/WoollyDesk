@@ -1,0 +1,23 @@
+﻿bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+.inspect/
+.artifacts/
+publish/
+dist/
+share/
+*.log
+
+# Local convenience launchers and share server (not part of the product source)
+*.lnk
+Start WoollyDesk.cmd
+Start Share Server.cmd
+Stop Share Server.cmd
+Open Download Page.cmd
+tools/launch.ps1
+tools/launch.vbs
+tools/share-server.js
+Authorize GitHub*.cmd

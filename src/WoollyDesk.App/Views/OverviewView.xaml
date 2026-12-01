@@ -1,0 +1,141 @@
+<UserControl x:Class="WoollyDesk.App.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,12,24">
+            <UniformGrid Columns="4">
+                <Border Style="{StaticResource CardStyle}" Background="#EDF4EF" Margin="0,0,12,0" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="桌面文件夹" FontSize="11.5" Foreground="#5E7566" />
+                        <TextBlock Text="{Binding FolderCount}" FontSize="30" FontWeight="Bold" Foreground="#3F5A49" Margin="0,6,0,0" />
+                        <TextBlock Text="当前扫描结果" FontSize="10.5" Foreground="#7D8F83" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}" Background="#F1ECF7" Margin="0,0,12,0" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="已应用图标" FontSize="11.5" Foreground="#6F6283" />
+                        <TextBlock Text="{Binding AppliedCount}" FontSize="30" FontWeight="Bold" Foreground="#584970" Margin="0,6,0,0" />
+                        <TextBlock Text="包含自定义图标配置" FontSize="10.5" Foreground="#8C81A1" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}" Background="#FBF3E2" Margin="0,0,12,0" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="已匹配分类" FontSize="11.5" Foreground="#86703F" />
+                        <TextBlock Text="{Binding MatchedCount}" FontSize="30" FontWeight="Bold" Foreground="#6E5A2C" Margin="0,6,0,0" />
+                        <TextBlock Text="可以立即应用" FontSize="10.5" Foreground="#9A8A61" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}" Background="#FBEDED" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="待匹配" FontSize="11.5" Foreground="#8A5F60" />
+                        <TextBlock Text="{Binding PendingCount}" FontSize="30" FontWeight="Bold" Foreground="#7A4C4D" Margin="0,6,0,0" />
+                        <TextBlock Text="需要人工选择分类" FontSize="10.5" Foreground="#A67D7E" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <Grid Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.2*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,16,0">
+                    <StackPanel>
+                        <TextBlock Text="当前主题" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Height="180" CornerRadius="16" Margin="0,12,0,12" ClipToBounds="True" Background="#F3F0EA">
+                            <Grid>
+                                <Image Source="{Binding ThemePreview}" Stretch="UniformToFill" />
+                                <TextBlock Text="暂无预览图" FontSize="12" Foreground="#B3AAA0"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ThemePreview}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="{Binding ThemeName}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                        <TextBlock Text="{Binding ThemeMeta}" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,14" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="前往主题中心" Command="{Binding GoThemesCommand}" Style="{StaticResource SecondaryButtonStyle}" />
+                            <Button Content="开始匹配" Command="{Binding GoDesktopCommand}" Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <TextBlock Text="最近操作" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="{Binding LastScanText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="0,8,0,0">
+                            <ItemsControl ItemsSource="{Binding Recent}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="66" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                                                <TextBlock Text="{Binding KindText}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource InkBrush}" />
+                                                <TextBlock Text="{Binding SummaryText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
+                                                           Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Border Grid.Column="2" CornerRadius="8" Padding="8,3" Background="#F5F2EC">
+                                                <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="{Binding StateBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="还没有操作记录。应用图标后会在这里出现。"
+                                       FontSize="11.5" Foreground="#A8AFA9"
+                                       Visibility="{Binding HasRecent, Converter={StaticResource InverseBoolToVisibility}}" />
+                        </Grid>
+
+                        <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                            <TextBlock Text="每次应用都会写入事务与快照，可在历史记录中撤销或恢复。"
+                                       FontSize="10.5" Foreground="#A8AFA9" TextWrapping="Wrap" />
+                            <Button Content="查看全部历史" Command="{Binding GoHistoryCommand}"
+                                    Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Right" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,18,0,0" Padding="18">
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="{Binding LastScanText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                        <TextBlock Text="{Binding DesktopPath}" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                   Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Content="只读重新扫描" Command="{Binding ScanCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

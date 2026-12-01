@@ -1,0 +1,137 @@
+﻿# WoollyDesk（绒绒桌面）
+
+以「桌面文件夹图标自定义」为核心的独立 Windows 美化程序。
+
+**美化桌面，而不是接管桌面。**
+
+当前版本：**V0.5 系统运行机制**（2026-12-02）
+
+![概览](docs/screenshots/overview.png)
+
+---
+
+## 当前阶段状态
+
+| 阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| V0.1 | 桌面扫描、图标资源校验、安全图标替换、配置快照、事务与恢复 | ✅ |
+| V0.2 | 马卡龙 UI、主题资源库、手动匹配、应用、实时预览、历史记录 | ✅ |
+| V0.3 | 本地规则 + 多服务商 AI 匹配、隐私控制、人工确认 | ✅ |
+| V0.4 | 季节 / 节日主题、可编辑日期、提醒 / 自动切换、暂停与手动锁定 | ✅ |
+| V0.5 | 托盘、开机启动、低频季节检查、单实例运行 | ✅ |
+| V1.0 | 安装包、卸载、全量回归、正式发布 | 🔄 安装包已构建并验证，等待最终发布收尾 |
+
+---
+
+## 已实现功能
+
+### 桌面与图标
+
+- 只读扫描桌面第一层文件夹；Known Folder API 兼容 OneDrive 重定向。
+- 手动分类 + 本地规则 + AI 建议；人工选择优先。
+- 单个 / 批量应用主题图标，失败自动回滚，逐项报告。
+- 实时预览：应用前/后/对比、深浅背景、自定义壁纸、尺寸、整套主题。
+- 历史记录：修改前后配置、撤销事务、恢复原始配置、恢复 Windows 默认图标。
+- 全部写入只涉及 `desktop.ini` 与必要文件夹属性；双哈希冲突检测、原子写入、启动恢复、P0 安全回归。
+
+### AI 智能匹配（V0.3）
+
+- 三级匹配：本地关键词规则 → AI → 人工确认。
+- 已确认的同名文件夹映射直接复用。
+- 服务商：DeepSeek / OpenAI / Ollama / 自定义（OpenAI 兼容）。
+- 独立配置：地址、模型、超时、并发、启用状态、连接测试。
+- API Key 使用 **Windows DPAPI（CurrentUser）** 加密存储，不写日志。
+- 默认只发送文件夹名称与分类描述；不发送路径、文件内容或图片。
+- 严格校验 `folder_id / category_id / confidence / reason`；非法输出丢弃。
+- 断网、超时、认证失败、非法 JSON 时回退本地规则；建议不会自动修改桌面。
+
+### 季节与节日主题（V0.4）
+
+- 四季默认日期：春 3/1–5/31、夏 6/1–8/31、秋 9/1–11/30、冬 12/1–次年 2 月底。
+- 正确处理跨年、闰年（2/29）与自定义日期。
+- 优先级：手动锁定 > 节日覆盖 > 季节规则 > 保持当前。
+- 默认「仅提醒」；用户显式启用后才自动切换。
+- 支持暂停、手动锁定、节日临时覆盖、恢复默认日期。
+- 目标主题缺失时保持当前图标不变；切换复用统一图标事务引擎。
+
+### 运行机制（V0.5）
+
+- 默认按需运行：不常驻托盘、不开机启动。
+- 托盘模式：关闭主窗口最小化到托盘；菜单含打开主界面、切换主题、暂停季节主题、退出。
+- 开机启动：HKCU Run，仅用户明确开启；失败不影响程序。
+- 低频检查：启动 + 30 分钟一次，只做日历判断；需要时复用事务引擎。
+- 单实例运行；系统关机/注销时正确退出，不残留托盘图标。
+
+### 界面
+
+六个原有页面 + 新增 **AI 匹配** 页面，共同构成七个页面。马卡龙配色、圆角卡片、轻量状态色，支持高 DPI。
+应用图标与侧边栏 Logo 使用羊毛毡狐狸文件夹图像。
+
+---
+
+## 界面预览
+
+| AI 匹配 | 桌面管理 |
+| --- | --- |
+| ![AI 匹配](docs/screenshots/ai-after-analyze.png) | ![桌面管理](docs/screenshots/desktop.png) |
+
+| 季节与运行设置 | 实时预览（整套主题） |
+| --- | --- |
+| ![季节设置](docs/screenshots/settings-season.png) | ![实时预览](docs/screenshots/preview-whole.png) |
+
+> 截图使用隔离沙箱桌面，文件夹与主题为演示数据。
+
+---
+
+## 环境要求
+
+- Windows 10 19041+ / Windows 11，x64
+- 构建：.NET SDK 10
+- 运行：安装包 / 便携版自带运行时；轻量版需 .NET Desktop Runtime 10
+
+本机验证环境：
+
+- Windows 10.0.26200 x64
+- .NET SDK 10.0.404（用户目录）
+- .NET Desktop Runtime 10.0.1
+
+## 构建、测试与发布
+
+```bat
+dotnet build WoollyDesk.slnx
+dotnet test WoollyDesk.slnx
+
+dotnet publish src\WoollyDesk.App\WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -o publish\portable
+```
+
+实际结果：**155 / 155 自动化测试通过**（Domain 62、Windows 49、Application 34、P0 安全 10）。
+
+安装包（Inno Setup 7）：
+
+```bat
+ISCC.exe installer\WoollyDesk.iss
+```
+
+产物：`dist\installer\WoollyDesk-0.5.0-setup.exe`。安装到
+`%LOCALAPPDATA%\Programs\WoollyDesk`，卸载只移除程序文件，不删除程序数据、不触碰桌面。
+
+## 开发沙箱
+
+Debug 构建支持 `WOLLYDESK_DESKTOP_OVERRIDE` / `WOLLYDESK_DATA_OVERRIDE` 指向隔离目录；Release 忽略这两个变量。
+
+```bat
+tools\WoollyDesk.DevHarness\bin\Debug\net10.0-windows\WoollyDesk.DevHarness.exe demo <沙箱桌面> <数据目录>
+```
+
+## 数据位置
+
+`%LOCALAPPDATA%\WoollyDesk`：`Data`（SQLite）、`Themes`、`Snapshots`、`Journal`、`RemovedThemes`、`Secrets`（DPAPI 加密的 AI 密钥）、`Logs`。
+
+## 文档
+
+- [架构说明](docs/ARCHITECTURE.md)
+- [安全机制与 P0 对照](docs/SECURITY.md)
+- [主题资源包开发规范](docs/THEME_SPEC.md)
+- [测试报告](docs/TEST_REPORT.md)
+- [已知问题清单](docs/KNOWN_ISSUES.md)
+- [用户使用手册](docs/USER_MANUAL.md)

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>WoollyDesk.Domain</RootNamespace>
+    <AssemblyName>WoollyDesk.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>
