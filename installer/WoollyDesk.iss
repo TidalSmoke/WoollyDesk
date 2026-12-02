@@ -40,7 +40,7 @@ VersionInfoProductVersion={#MyAppVersion}
 VersionInfoDescription=绒绒桌面 WoollyDesk 安装程序
 
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesesimplified"; MessagesFile: "Languages\ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："; Flags: unchecked
