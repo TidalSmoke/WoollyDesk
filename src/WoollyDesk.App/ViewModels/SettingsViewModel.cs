@@ -359,10 +359,12 @@ public partial class SettingsViewModel : PageViewModel
         try
         {
             Directory.CreateDirectory(directory);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"")
+            var startInfo = new ProcessStartInfo("explorer.exe")
             {
                 UseShellExecute = true,
-            });
+            };
+            startInfo.ArgumentList.Add(directory);
+            Process.Start(startInfo);
         }
         catch (Exception ex)
         {
