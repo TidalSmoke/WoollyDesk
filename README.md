@@ -4,7 +4,7 @@
 
 **美化桌面，而不是接管桌面。**
 
-当前版本：**V0.7 桌面图标大小**（2026-12-02）
+当前版本：**V0.8 历史记录筛选与分页**（2026-12-02）
 
 ![概览](docs/screenshots/overview.png)
 
@@ -13,11 +13,11 @@
 ## 下载
 
 - [**GitHub Releases（推荐）**](https://github.com/TidalSmoke/WoollyDesk/releases/latest)
-- [安装包 WoollyDesk-0.7.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-setup.exe)（66.3 MB）
-- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64-portable.zip)（89.7 MB）
-- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64.zip)（17.2 MB）
-- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-source.zip)（16.6 MB）
-- [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/SHA256SUMS.txt)
+- [安装包 WoollyDesk-0.8.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.8.0/WoollyDesk-0.8.0-setup.exe)（66.3 MB）
+- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.8.0/WoollyDesk-0.8.0-win-x64-portable.zip)（89.7 MB）
+- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.8.0/WoollyDesk-0.8.0-win-x64.zip)（17.2 MB）
+- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.8.0/WoollyDesk-0.8.0-source.zip)（16.7 MB）
+- [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.8.0/SHA256SUMS.txt)
 
 安装包按当前用户安装，无需管理员；卸载只移除程序文件，不删除程序数据，不触碰桌面和用户文件。
 
@@ -34,7 +34,8 @@
 | V0.5 | 托盘、开机启动、低频季节检查、单实例运行 | ✅ |
 | V1.0 | 安装包、卸载、全量回归、正式发布 | ✅ 已发布 GitHub Release v0.5.0 |
 | V0.6 | 内置 GitHub Releases 更新检查、启动提示、版本与发布页入口 | ✅ |
-| V0.7 | 全局桌面图标大小调整、原值备份与恢复 | ✅ 本次新增 |
+| V0.7 | 全局桌面图标大小调整、原值备份与恢复 | ✅ |
+| V0.8 | 历史记录类型/状态筛选、关键词搜索、分页；进程启动参数加固 | ✅ 本次新增 |
 
 ---
 
@@ -76,6 +77,17 @@
 - 开机启动：HKCU Run，仅用户明确开启；失败不影响程序。
 - 低频检查：启动 + 30 分钟一次，只做日历判断；需要时复用事务引擎。
 - 单实例运行；系统关机/注销时正确退出，不残留托盘图标。
+
+### 历史记录筛选与分页（V0.8）
+
+- 按事务类型筛选：应用图标 / 恢复配置 / 恢复默认图标 / 季节切换。
+- 按事务状态筛选：已完成 / 已回滚 / 需要恢复 / 失败 / 准备中 / 执行中 / 回滚中。
+- 关键词搜索文件夹路径与事务备注，大小写不敏感，400ms 防抖。
+- 每页 30 条，上一页 / 下一页，显示「第 x / y 页 · 共 n 条」。
+- 切换筛选回到第一页；记录减少时自动回退到最后一页。
+- 空结果区分「暂无历史记录」和「没有匹配记录」。
+- 全程只读查询；SQLite 参数化，LIKE 通配符转义；数据库不可读时降级到独立事务日志。
+- 同时完成进程启动参数加固：测试助手 `mklink`/`icacls`、`explorer` 打开目录改用 `ArgumentList`，更新链接拒绝 `UserInfo`。
 
 ### 桌面图标大小（V0.7）
 
@@ -141,7 +153,7 @@ dotnet test WoollyDesk.slnx
 dotnet publish src\WoollyDesk.App\WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -o publish\portable
 ```
 
-实际结果：**188 / 188 自动化测试通过**（Domain 62、Windows 49、Application 67、P0 安全 10）。
+实际结果：**199 / 199 自动化测试通过**（Domain 62、Windows 58、Application 69、P0 安全 10）。
 
 ### 自动发布
 

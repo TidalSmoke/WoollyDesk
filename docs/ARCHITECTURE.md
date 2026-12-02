@@ -1,4 +1,4 @@
-﻿# WoollyDesk 架构说明（V0.7）
+﻿# WoollyDesk 架构说明（V0.8）
 
 ## 1. 设计目标
 
@@ -239,7 +239,22 @@ WPF UI（STA）
 - 首次应用保存原值；恢复前检查当前值是否等于最近应用值，外部修改则冲突终止。
 - 不支持按文件夹设置图标大小；这是 Windows 桌面视图的全局限制。
 
-### 4.10 运行机制（V0.5）
+### 4.10 历史查询与分页（V0.8）
+
+```
+HistoryViewModel（类型/状态筛选、关键词、页码）
+  → TransactionQuery
+  → HistoryService.GetPageAsync
+  → IIconTransactionRepository.QueryAsync
+       → SQLite 参数化 WHERE + COUNT + LIMIT/OFFSET
+       → 数据库不可读时：事务日志内存筛选，语义一致
+```
+
+- 只读查询，不进入写入事务或恢复流程。
+- LIKE 的 `%`、`_`、`\` 转义；limit 1–200，offset 非负。
+- 搜索结果包含文件夹路径或事务备注，大小写不敏感。
+
+### 4.11 运行机制（V0.5）
 
 - `RuntimeController`（App 层）负责托盘、开机启动、关闭行为与 30 分钟低频检查。
 - 托盘使用 `NotifyIcon`；菜单：打开主界面、切换主题、暂停季节主题、退出。

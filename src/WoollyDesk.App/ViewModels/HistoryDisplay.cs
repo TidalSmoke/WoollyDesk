@@ -81,9 +81,15 @@ public static class DisplayPalette
     }
 }
 
-public sealed record HistoryKindFilter(string Label, TransactionKind? Kind);
+public sealed record HistoryKindFilter(string Label, TransactionKind? Kind)
+{
+    public override string ToString() => Label;
+}
 
-public sealed record HistoryStateFilter(string Label, TransactionState? State);
+public sealed record HistoryStateFilter(string Label, TransactionState? State)
+{
+    public override string ToString() => Label;
+}
 
 /// <summary>历史页筛选下拉选项：首项为「全部」，其余复用统一显示文本。</summary>
 public static class HistoryFilters
