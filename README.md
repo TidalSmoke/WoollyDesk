@@ -4,7 +4,7 @@
 
 **美化桌面，而不是接管桌面。**
 
-当前版本：**V0.6 内置更新检查**（2026-12-02）
+当前版本：**V0.7 桌面图标大小**（2026-12-02）
 
 ![概览](docs/screenshots/overview.png)
 
@@ -13,11 +13,11 @@
 ## 下载
 
 - [**GitHub Releases（推荐）**](https://github.com/TidalSmoke/WoollyDesk/releases/latest)
-- [安装包 WoollyDesk-0.6.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-setup.exe)（66.3 MB）
-- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-win-x64-portable.zip)（87.4 MB）
-- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-win-x64.zip)（17.1 MB）
-- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-source.zip)（16.5 MB）
-- [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/SHA256SUMS.txt)
+- [安装包 WoollyDesk-0.7.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-setup.exe)（66.3 MB）
+- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64-portable.zip)（87.4 MB）
+- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64.zip)（17.1 MB）
+- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-source.zip)（16.6 MB）
+- [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/SHA256SUMS.txt)
 
 安装包按当前用户安装，无需管理员；卸载只移除程序文件，不删除程序数据，不触碰桌面和用户文件。
 
@@ -33,7 +33,8 @@
 | V0.4 | 季节 / 节日主题、可编辑日期、提醒 / 自动切换、暂停与手动锁定 | ✅ |
 | V0.5 | 托盘、开机启动、低频季节检查、单实例运行 | ✅ |
 | V1.0 | 安装包、卸载、全量回归、正式发布 | ✅ 已发布 GitHub Release v0.5.0 |
-| V0.6 | 内置 GitHub Releases 更新检查、启动提示、版本与发布页入口 | ✅ 本次新增 |
+| V0.6 | 内置 GitHub Releases 更新检查、启动提示、版本与发布页入口 | ✅ |
+| V0.7 | 全局桌面图标大小调整、原值备份与恢复 | ✅ 本次新增 |
 
 ---
 
@@ -75,6 +76,15 @@
 - 开机启动：HKCU Run，仅用户明确开启；失败不影响程序。
 - 低频检查：启动 + 30 分钟一次，只做日历判断；需要时复用事务引擎。
 - 单实例运行；系统关机/注销时正确退出，不残留托盘图标。
+
+### 桌面图标大小（V0.7）
+
+- 设置页新增「桌面图标大小」：显示当前大小、应用前原大小与恢复状态。
+- 预设 32–256px；通过 Explorer 的 `IFolderView2` 即时调整，不写注册表、不重启 Explorer。
+- **这是 Windows 全局桌面视图设置**：所有桌面图标一起变化，不支持按文件夹单独设置。
+- 首次应用自动记录原大小；支持「恢复原大小」。
+- 外部修改后恢复会检测冲突并停止，避免覆盖用户改动。
+- 只操作桌面视图，不移动/删除/重命名文件夹，不修改 `desktop.ini` 或用户文件。
 
 ### 内置更新检查（V0.6）
 
@@ -127,7 +137,18 @@ dotnet test WoollyDesk.slnx
 dotnet publish src\WoollyDesk.App\WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -o publish\portable
 ```
 
-实际结果：**178 / 178 自动化测试通过**（Domain 62、Windows 49、Application 57、P0 安全 10）。
+实际结果：**188 / 188 自动化测试通过**（Domain 62、Windows 49、Application 67、P0 安全 10）。
+
+### 自动发布
+
+`.github/workflows/release.yml` 在推送 `v*` tag 或手动触发时自动执行：
+
+1. 还原依赖并跑完整测试；
+2. 生成便携版、轻量版、Inno Setup 安装包与源码包；
+3. 生成扁平 `SHA256SUMS.txt`；
+4. 用仓库内置 `GITHUB_TOKEN` 创建/更新 GitHub Release。
+
+发布完成后，内置更新检查读取 `/releases/latest` 即可发现新版本。建议使用版本 tag 发布，避免每次提交都产生版本。
 
 安装包（Inno Setup 7）：
 

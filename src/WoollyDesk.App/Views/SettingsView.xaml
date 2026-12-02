@@ -322,6 +322,56 @@
 
             <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
                 <StackPanel>
+                    <TextBlock Text="桌面图标大小" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="调整整个 Windows 桌面的图标大小。这是全局桌面视图设置，所有桌面图标会一起变化；不会移动或修改文件夹、desktop.ini 或用户文件。"
+                               FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="当前大小" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Text="{Binding DesktopIconSize.CurrentSizeText}" FontSize="15"
+                                       FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="应用前记录的原大小" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Text="{Binding DesktopIconSize.BackupSizeText}" FontSize="13"
+                                       Foreground="{StaticResource InkBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox ItemsSource="{Binding DesktopIconSize.Options}"
+                                  SelectedItem="{Binding DesktopIconSize.SelectedOption, Mode=TwoWay}"
+                                  Style="{StaticResource ComboBoxStyle}"
+                                  IsEnabled="{Binding DesktopIconSize.IsBusy, Converter={StaticResource InverseBool}}"
+                                  AutomationProperties.AutomationId="DesktopIconSizeSelector" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                            <Button Content="应用大小" Command="{Binding DesktopIconSize.ApplyCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    IsEnabled="{Binding DesktopIconSize.IsBusy, Converter={StaticResource InverseBool}}"
+                                    AutomationProperties.AutomationId="DesktopIconSizeApplyButton" />
+                            <Button Content="恢复原大小" Command="{Binding DesktopIconSize.RestoreCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
+                                    IsEnabled="{Binding DesktopIconSize.CanRestore}"
+                                    AutomationProperties.AutomationId="DesktopIconSizeRestoreButton" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="{Binding DesktopIconSize.StatusText}" FontSize="10.5"
+                               Foreground="{StaticResource MutedBrush}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel>
                     <Grid>
                         <StackPanel>
                             <TextBlock Text="软件更新" Style="{StaticResource SectionTitleStyle}" />
@@ -412,7 +462,8 @@
             <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock Text="版本路线" Style="{StaticResource SectionTitleStyle}" />
-                    <TextBlock Text="内置更新检查 · V0.6" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" />
+                    <TextBlock Text="桌面图标大小 · V0.7" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" />
+                    <TextBlock Text="内置更新检查 · V0.6" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
                     <TextBlock Text="本地规则与 AI 智能匹配 · V0.3" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
                     <TextBlock Text="主题导入界面、季节与节日主题 · V0.4" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
                     <TextBlock Text="系统托盘、开机启动、低频后台检查 · V0.5" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />

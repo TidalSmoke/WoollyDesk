@@ -1,4 +1,4 @@
-﻿# WoollyDesk 架构说明（V0.6）
+﻿# WoollyDesk 架构说明（V0.7）
 
 ## 1. 设计目标
 
@@ -43,7 +43,7 @@
 | Domain | 分类 ID、文件夹投影、分类映射、快照/事务模型、路径安全规则、端口接口 | `CategoryCatalog`、`PathSafety`、`IconSnapshot`、`IconTransaction`、`IIconEngine` |
 | Application | 桌面会话、分类持久化、主题解析、批量应用、历史查询、启动恢复、AI 匹配编排、季节调度、更新检查编排 | `DesktopSession`、`IconApplicationService`、`HistoryService`、`AiMatchingService`、`SeasonThemeService`、`UpdateCheckService` |
 | Infrastructure | SQLite（事务/文件夹/分类/设置/AI 配置）、快照日志、主题资产、ICO/PNG 校验、ZIP 导入/移除、AI 客户端、DPAPI 凭据、GitHub Releases 客户端 | `SqliteIconTransactionRepository`、`FileSystemSnapshotStore`、`SecureZipThemeInstaller`、`AiProviderClient`、`DpapiCredentialStore`、`GitHubReleaseFeed` |
-| Windows | Known Folder、只读扫描、目录身份、desktop.ini 编解码、原子写入、Shell 通知、开机启动注册表 | `WindowsDesktopScanner`、`WindowsIconEngine`、`RegistryAutoStartService` |
+| Windows | Known Folder、只读扫描、目录身份、desktop.ini 编解码、原子写入、Shell 通知、开机启动注册表、桌面视图图标大小 | `WindowsDesktopScanner`、`WindowsIconEngine`、`RegistryAutoStartService`、`WindowsDesktopIconSizeService` |
 | App | 马卡龙 WPF 外壳、七个页面、托盘/运行机制、组合根 | `MainViewModel`、`AiMatchViewModel`、`SeasonSettingsViewModel`、`RuntimeController` |
 
 ## 4. 关键流程
@@ -222,7 +222,24 @@ SeasonThemeService.Evaluate(today)
 
 季节切换只应用“已匹配分类”的文件夹；未匹配文件夹保持原样。
 
-### 4.9 运行机制（V0.5）
+### 4.9 桌面图标大小（V0.7）
+
+```
+WPF UI（STA）
+  → DesktopIconSizeManager（范围校验、原值/应用值持久化）
+  → IDesktopIconSizeService
+  → WindowsDesktopIconSizeService
+       → IShellWindows.FindWindowSW(CSIDL_DESKTOP, SWC_DESKTOP)
+       → IServiceProvider.QueryService(SID_STopLevelBrowser)
+       → IShellBrowser.QueryActiveShellView
+       → IFolderView2.SetViewModeAndIconSize(FVM_ICON, pixels)
+```
+
+- 只调整 Explorer 桌面视图，不写注册表、不重启 Explorer。
+- 首次应用保存原值；恢复前检查当前值是否等于最近应用值，外部修改则冲突终止。
+- 不支持按文件夹设置图标大小；这是 Windows 桌面视图的全局限制。
+
+### 4.10 运行机制（V0.5）
 
 - `RuntimeController`（App 层）负责托盘、开机启动、关闭行为与 30 分钟低频检查。
 - 托盘使用 `NotifyIcon`；菜单：打开主界面、切换主题、暂停季节主题、退出。

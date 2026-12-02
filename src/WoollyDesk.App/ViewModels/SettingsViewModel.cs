@@ -25,6 +25,7 @@ public partial class SettingsViewModel : PageViewModel
     private readonly SeasonSettingsViewModel _seasonSettings;
     private readonly RuntimeSettingsViewModel _runtimeSettings;
     private readonly UpdateSettingsViewModel _updateSettings;
+    private readonly DesktopIconSizeViewModel _desktopIconSize;
 
     private bool _suppressAiLoad;
 
@@ -86,7 +87,8 @@ public partial class SettingsViewModel : PageViewModel
         IDialogService dialogs,
         SeasonSettingsViewModel seasonSettings,
         RuntimeSettingsViewModel runtimeSettings,
-        UpdateSettingsViewModel updateSettings)
+        UpdateSettingsViewModel updateSettings,
+        DesktopIconSizeViewModel desktopIconSize)
     {
         _paths = paths;
         _session = session;
@@ -98,6 +100,7 @@ public partial class SettingsViewModel : PageViewModel
         _seasonSettings = seasonSettings;
         _runtimeSettings = runtimeSettings;
         _updateSettings = updateSettings;
+        _desktopIconSize = desktopIconSize;
 
         foreach (var provider in AiProviderCatalog.Defaults)
         {
@@ -112,7 +115,7 @@ public partial class SettingsViewModel : PageViewModel
 
     public override string Title => "设置";
 
-    public override string Subtitle => "AI 服务、运行数据与软件更新";
+    public override string Subtitle => "桌面外观、AI 服务、运行数据与软件更新";
 
     public override string NavGlyph => "设";
 
@@ -123,6 +126,8 @@ public partial class SettingsViewModel : PageViewModel
     public RuntimeSettingsViewModel RuntimeSettings => _runtimeSettings;
 
     public UpdateSettingsViewModel Update => _updateSettings;
+
+    public DesktopIconSizeViewModel DesktopIconSize => _desktopIconSize;
 
     public override async Task ActivateAsync()
     {
@@ -139,6 +144,7 @@ public partial class SettingsViewModel : PageViewModel
         await LoadActiveAiProviderAsync();
         await _seasonSettings.LoadAsync();
         await _runtimeSettings.LoadAsync();
+        await _desktopIconSize.LoadAsync();
         await _updateSettings.LoadAsync();
     }
 

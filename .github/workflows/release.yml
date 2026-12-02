@@ -1,0 +1,176 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, for example 0.7.0'
+        required: true
+        type: string
+      publish:
+        description: 'Create or update the GitHub Release'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: woollydesk-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      WOLLYDESK_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Normalize version
+        shell: pwsh
+        run: |
+          $version = "$env:WOLLYDESK_VERSION".Trim().TrimStart('v', 'V')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid version: $version"
+          }
+          "WOLLYDESK_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "WOLLYDESK_TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Restore, build and test
+        shell: pwsh
+        run: |
+          dotnet restore WoollyDesk.slnx
+          dotnet build WoollyDesk.slnx -c Release --no-restore
+          dotnet test WoollyDesk.slnx -c Release --no-build --logger "console;verbosity=minimal"
+
+      - name: Publish packages
+        shell: pwsh
+        run: |
+          $version = $env:WOLLYDESK_VERSION
+          $portable = "dist/WoollyDesk-$version-win-x64-portable"
+          $light = "dist/WoollyDesk-$version-win-x64"
+          New-Item -ItemType Directory -Force -Path $portable, $light | Out-Null
+
+          dotnet publish src/WoollyDesk.App/WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o $portable
+          dotnet publish src/WoollyDesk.App/WoollyDesk.App.csproj -c Release -r win-x64 --self-contained false -p:Version=$version -o $light
+
+          $startHere = @"
+          WoollyDesk V$version
+          ===================
+
+          Windows 桌面文件夹图标美化工具。
+          安装包：WoollyDesk-$version-setup.exe
+          便携版：WoollyDesk-$version-win-x64-portable.zip
+          轻量版：WoollyDesk-$version-win-x64.zip（需要 .NET Desktop Runtime 10）
+          源码：WoollyDesk-$version-source.zip
+
+          安全承诺：不移动、删除或重命名桌面文件夹；不修改文件夹内用户文件；
+          只写 desktop.ini 与必要文件夹属性。
+          "@
+          Set-Content -Path dist/START-HERE.txt -Value $startHere -Encoding utf8
+
+          foreach ($package in @($portable, $light)) {
+            $packageDocs = Join-Path $package 'docs'
+            New-Item -ItemType Directory -Force -Path $packageDocs | Out-Null
+            Copy-Item docs/*.md $packageDocs -Force
+            Copy-Item README.md (Join-Path $packageDocs 'README.md') -Force
+            Copy-Item dist/START-HERE.txt (Join-Path $package 'START-HERE.txt') -Force
+          }
+
+          Compress-Archive -Path "$portable/*" -DestinationPath "dist/WoollyDesk-$version-win-x64-portable.zip" -CompressionLevel Optimal
+          Compress-Archive -Path "$light/*" -DestinationPath "dist/WoollyDesk-$version-win-x64.zip" -CompressionLevel Optimal
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = Get-ChildItem 'C:\Program Files (x86)\Inno Setup *\ISCC.exe' -ErrorAction Stop |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          $version = $env:WOLLYDESK_VERSION
+          $source = (Resolve-Path "dist/WoollyDesk-$version-win-x64-portable").Path
+          & $iscc "/DMyAppVersion=$version" "/DSourceDir=$source" "installer\WoollyDesk.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Create source archive and checksums
+        shell: pwsh
+        run: |
+          $version = $env:WOLLYDESK_VERSION
+          git archive --format=zip --prefix="WoollyDesk-$version/" -o "dist/WoollyDesk-$version-source.zip" HEAD
+          $names = @(
+            "WoollyDesk-$version-setup.exe",
+            "WoollyDesk-$version-win-x64-portable.zip",
+            "WoollyDesk-$version-win-x64.zip",
+            "WoollyDesk-$version-source.zip"
+          )
+          $lines = foreach ($name in $names) {
+            $path = if ($name -like '*-setup.exe') {
+              "dist/installer/$name"
+            } else {
+              "dist/$name"
+            }
+            $hash = (Get-FileHash $path -Algorithm SHA256).Hash
+            "$hash *$name"
+          }
+          $lines | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WoollyDesk-${{ env.WOLLYDESK_VERSION }}
+          path: |
+            dist/installer/WoollyDesk-*-setup.exe
+            dist/WoollyDesk-*-portable.zip
+            dist/WoollyDesk-*-win-x64.zip
+            dist/WoollyDesk-*-source.zip
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:WOLLYDESK_VERSION
+          $tag = $env:WOLLYDESK_TAG
+          $repo = $env:GITHUB_REPOSITORY
+          $assets = @(
+            "dist/installer/WoollyDesk-$version-setup.exe",
+            "dist/WoollyDesk-$version-win-x64-portable.zip",
+            "dist/WoollyDesk-$version-win-x64.zip",
+            "dist/WoollyDesk-$version-source.zip",
+            "dist/SHA256SUMS.txt"
+          )
+
+          gh release view $tag --repo $repo 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $assets --clobber --repo $repo
+            gh release edit $tag --repo $repo --title "WoollyDesk V$version"
+          }
+          elseif (git rev-parse -q --verify "refs/tags/$tag") {
+            gh release create $tag $assets --repo $repo --title "WoollyDesk V$version" --generate-notes
+          }
+          else {
+            gh release create $tag $assets --repo $repo --title "WoollyDesk V$version" --generate-notes --target $env:GITHUB_SHA
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "GitHub Release failed with exit code $LASTEXITCODE"
+          }

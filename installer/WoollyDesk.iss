@@ -1,8 +1,14 @@
 #define MyAppName "绒绒桌面 WoollyDesk"
-#define MyAppVersion "0.6.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.7.0"
+#endif
+
+#ifndef SourceDir
+  #define SourceDir "..\dist\WoollyDesk-0.7.0-win-x64-portable"
+#endif
+
 #define MyAppPublisher "WoollyDesk Project"
 #define MyAppExeName "WoollyDesk.App.exe"
-#define SourceDir "..\dist\WoollyDesk-0.6.0-win-x64-portable"
 
 [Setup]
 AppId={{9B7C2A94-3F2E-4B0A-8E7D-5E9F1A6B3C21}
@@ -19,7 +25,7 @@ PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist\installer
-OutputBaseFilename=WoollyDesk-0.6.0-setup
+OutputBaseFilename=WoollyDesk-{#MyAppVersion}-setup
 SetupIconFile=..\src\WoollyDesk.App\Assets\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
@@ -28,7 +34,7 @@ WizardStyle=modern
 ShowLanguageDialog=no
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=0.6.0.0
+VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoDescription=绒绒桌面 WoollyDesk 安装程序

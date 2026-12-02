@@ -42,4 +42,6 @@ public static class AppSettingKeys
     public const string LaunchAtStartup = "runtime.launch_at_startup";
     public const string UpdateCheckOnStartup = "update.check_on_startup";
     public const string UpdateLastNotifiedVersion = "update.last_notified_version";
+    public const string DesktopIconSizeBackup = "desktop.icon_size.backup";
+    public const string DesktopIconSizeApplied = "desktop.icon_size.applied";
 }

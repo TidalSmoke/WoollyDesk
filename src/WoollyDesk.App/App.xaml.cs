@@ -120,6 +120,8 @@ public partial class App : System.Windows.Application
         services.AddSingleton<LocalCategoryRuleEngine>();
         services.AddSingleton<AiMatchingService>();
         services.AddSingleton<IAutoStartService, RegistryAutoStartService>();
+        services.AddSingleton<IDesktopIconSizeService, WindowsDesktopIconSizeService>();
+        services.AddSingleton<DesktopIconSizeManager>();
         services.AddSingleton<SeasonThemeService>();
         services.AddSingleton<IUpdateFeed, GitHubReleaseFeed>();
         services.AddSingleton(sp => new UpdateCheckService(
@@ -131,6 +133,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<SeasonSettingsViewModel>();
         services.AddSingleton<RuntimeSettingsViewModel>();
         services.AddSingleton<UpdateSettingsViewModel>();
+        services.AddSingleton<DesktopIconSizeViewModel>();
         services.AddSingleton<IconPreviewService>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<NavigationService>();

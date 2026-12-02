@@ -9,7 +9,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <Deterministic>true</Deterministic>
-    <WoollyDeskVersion>0.6.0</WoollyDeskVersion>
+    <WoollyDeskVersion>0.7.0</WoollyDeskVersion>
     <Version>$(WoollyDeskVersion)</Version>
   </PropertyGroup>
 </Project>
