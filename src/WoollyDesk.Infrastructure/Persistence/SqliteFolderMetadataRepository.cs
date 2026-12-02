@@ -133,6 +133,25 @@ public sealed class SqliteFolderMetadataRepository : IFolderMetadataRepository
         return Task.CompletedTask;
     }
 
+    public Task ClearCategoryAsync(string folderId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_database.TryOpen(out var connection, out var error) || connection is null)
+        {
+            throw new InvalidOperationException("分类数据库不可用，无法清除分类：" + error);
+        }
+
+        using (connection)
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "DELETE FROM folder_category_mappings WHERE folder_id = $folder;";
+            command.Parameters.AddWithValue("$folder", folderId);
+            command.ExecuteNonQuery();
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyDictionary<string, FolderCategoryMapping>> GetCategoryMappingsAsync(
         CancellationToken cancellationToken = default)
     {
