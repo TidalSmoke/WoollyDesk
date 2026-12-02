@@ -100,7 +100,7 @@ UpdateCheckService
 - 冲突判定：当前 `desktop.ini` 既不是原始状态、也不是程序写入结果 → 视为外部修改，安全终止。
 - 原文件不存在时，仅当当前内容哈希等于程序计划写入哈希才允许删除。
 
-### 4.4 启动恢复
+### 4.5 启动恢复
 
 ```
 TransactionRecoveryService
@@ -113,7 +113,7 @@ TransactionRecoveryService
 
 恢复同样经过 `IIconEngine`，因此同样受身份、路径、范围、冲突校验保护。
 
-### 4.5 V0.2 界面与业务编排
+### 4.6 V0.2 界面与业务编排
 
 **UI 结构**
 
@@ -180,7 +180,7 @@ ThemeCenterViewModel.RemoveTheme
 
 Debug 构建可通过 `WOLLYDESK_DESKTOP_OVERRIDE` / `WOLLYDESK_DATA_OVERRIDE` 指向隔离目录，用于 UI 验收；Release 构建不包含该分支。
 
-### 4.6 AI 智能匹配（V0.3）
+### 4.7 AI 智能匹配（V0.3）
 
 ```
 桌面文件夹（仅可访问项，排除已人工确认）
@@ -202,7 +202,7 @@ Debug 构建可通过 `WOLLYDESK_DESKTOP_OVERRIDE` / `WOLLYDESK_DATA_OVERRIDE` �
 - AI 调用失败、超时、认证失败或返回非法数据时，界面仍可用本地规则与人工选择。
 - API Key 通过 `ICredentialStore`（DPAPI）保存；配置表只保存地址、模型、超时、并发。
 
-### 4.7 季节与节日主题（V0.4）
+### 4.8 季节与节日主题（V0.4）
 
 ```
 SeasonThemeService.Evaluate(today)
@@ -222,7 +222,7 @@ SeasonThemeService.Evaluate(today)
 
 季节切换只应用“已匹配分类”的文件夹；未匹配文件夹保持原样。
 
-### 4.8 运行机制（V0.5）
+### 4.9 运行机制（V0.5）
 
 - `RuntimeController`（App 层）负责托盘、开机启动、关闭行为与 30 分钟低频检查。
 - 托盘使用 `NotifyIcon`；菜单：打开主界面、切换主题、暂停季节主题、退出。

@@ -49,7 +49,7 @@ public sealed class UpdateCheckService
             enabled ? "1" : "0",
             cancellationToken);
 
-    /// <summary>启动时检查；用户关闭自动检查或没有可用更新时返回 null。</summary>
+    /// <summary>启动时检查；用户关闭自动检查时返回 null。</summary>
     public async Task<UpdateCheckResult?> CheckOnStartupAsync(CancellationToken cancellationToken = default)
     {
         if (!await IsStartupCheckEnabledAsync(cancellationToken))
