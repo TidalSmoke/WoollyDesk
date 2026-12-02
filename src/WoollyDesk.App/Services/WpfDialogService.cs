@@ -1,4 +1,6 @@
 using System.Windows;
+using WoollyDesk.App.Views;
+using WoollyDesk.Domain.Ai;
 using MessageBox = System.Windows.MessageBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
@@ -11,6 +13,8 @@ public interface IDialogService
     void ShowInfo(string title, string message);
 
     void ShowError(string title, string message);
+
+    IReadOnlySet<string> SelectAiFolders(string provider, IReadOnlyList<AiFolderInput> folders);
 
     string? PickZipFile(string title);
 
@@ -27,6 +31,15 @@ public sealed class WpfDialogService : IDialogService
 
     public void ShowError(string title, string message) =>
         MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    public IReadOnlySet<string> SelectAiFolders(string provider, IReadOnlyList<AiFolderInput> folders)
+    {
+        var dialog = new AiFolderConsentWindow(provider, folders)
+        {
+            Owner = System.Windows.Application.Current.MainWindow,
+        };
+        return dialog.ShowDialog() == true ? dialog.SelectedIds : new HashSet<string>(StringComparer.Ordinal);
+    }
 
     public string? PickZipFile(string title)
     {
