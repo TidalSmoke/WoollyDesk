@@ -16,7 +16,7 @@
 - [安装包 WoollyDesk-0.6.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-setup.exe)（66.3 MB）
 - [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-win-x64-portable.zip)（87.4 MB）
 - [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-win-x64.zip)（17.1 MB）
-- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-source.zip)（16.4 MB）
+- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-source.zip)（16.5 MB）
 - [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/SHA256SUMS.txt)
 
 安装包按当前用户安装，无需管理员；卸载只移除程序文件，不删除程序数据，不触碰桌面和用户文件。
