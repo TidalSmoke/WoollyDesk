@@ -196,13 +196,21 @@ public sealed class TestWorkspace : IDisposable
     public string CreateJunction(string linkName, string targetPath)
     {
         var linkPath = Path.Combine(DesktopRoot, linkName);
-        var startInfo = new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{linkPath}\" \"{targetPath}\"")
+        AssertSafeCmdArgument(linkPath);
+        AssertSafeCmdArgument(targetPath);
+
+        var startInfo = new ProcessStartInfo("cmd.exe")
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        startInfo.ArgumentList.Add("/c");
+        startInfo.ArgumentList.Add("mklink");
+        startInfo.ArgumentList.Add("/J");
+        startInfo.ArgumentList.Add(linkPath);
+        startInfo.ArgumentList.Add(targetPath);
 
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("无法启动 mklink。");
@@ -216,6 +224,15 @@ public sealed class TestWorkspace : IDisposable
         }
 
         return linkPath;
+    }
+
+    /// <summary>cmd.exe 会二次解析命令行：拒绝可能破坏 quoting 的元字符。</summary>
+    private static void AssertSafeCmdArgument(string value)
+    {
+        if (value.AsSpan().IndexOfAny("\"&|<>^%\r\n") >= 0)
+        {
+            throw new ArgumentException("测试路径包含 cmd 元字符：" + value);
+        }
     }
 
     public void Dispose() => _temp.Dispose();

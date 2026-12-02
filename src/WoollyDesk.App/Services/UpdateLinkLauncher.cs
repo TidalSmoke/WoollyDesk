@@ -11,7 +11,8 @@ public static class UpdateLinkLauncher
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.UserInfo.Length != 0)
         {
             error = "更新链接不是受信任的 GitHub 地址。";
             return false;

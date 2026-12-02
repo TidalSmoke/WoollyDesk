@@ -130,13 +130,21 @@ public sealed class DesktopScannerTests
 
     private static void CreateJunction(string link, string target)
     {
-        var startInfo = new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+        AssertSafeCmdArgument(link);
+        AssertSafeCmdArgument(target);
+
+        var startInfo = new ProcessStartInfo("cmd.exe")
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        startInfo.ArgumentList.Add("/c");
+        startInfo.ArgumentList.Add("mklink");
+        startInfo.ArgumentList.Add("/J");
+        startInfo.ArgumentList.Add(link);
+        startInfo.ArgumentList.Add(target);
 
         using var process = Process.Start(startInfo)!;
         process.StandardOutput.ReadToEnd();
@@ -145,10 +153,19 @@ public sealed class DesktopScannerTests
         Assert.True(Directory.Exists(link), "无法创建测试用目录联接。");
     }
 
+    /// <summary>cmd.exe 会二次解析命令行：拒绝可能破坏 quoting 的元字符。</summary>
+    private static void AssertSafeCmdArgument(string value)
+    {
+        if (value.AsSpan().IndexOfAny("\"&|<>^%\r\n") >= 0)
+        {
+            throw new ArgumentException("测试路径包含 cmd 元字符：" + value);
+        }
+    }
+
     private static bool TryDenyAccess(string folder)
     {
         var user = Environment.UserName;
-        Run("icacls", $"\"{folder}\" /deny \"{user}:(OI)(CI)(RX)\"");
+        Run("icacls", folder, "/deny", $"{user}:(OI)(CI)(RX)");
         try
         {
             _ = Directory.EnumerateFileSystemEntries(folder).ToList();
@@ -162,18 +179,22 @@ public sealed class DesktopScannerTests
 
     private static void RemoveDeny(string folder)
     {
-        Run("icacls", $"\"{folder}\" /remove:d \"{Environment.UserName}\"");
+        Run("icacls", folder, "/remove:d", Environment.UserName);
     }
 
-    private static void Run(string fileName, string arguments)
+    private static void Run(string fileName, params string[] arguments)
     {
-        var startInfo = new ProcessStartInfo(fileName, arguments)
+        var startInfo = new ProcessStartInfo(fileName)
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         using var process = Process.Start(startInfo);
         process?.WaitForExit(10000);
