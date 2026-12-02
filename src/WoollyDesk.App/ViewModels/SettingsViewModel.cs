@@ -24,6 +24,7 @@ public partial class SettingsViewModel : PageViewModel
     private readonly IDialogService _dialogs;
     private readonly SeasonSettingsViewModel _seasonSettings;
     private readonly RuntimeSettingsViewModel _runtimeSettings;
+    private readonly UpdateSettingsViewModel _updateSettings;
 
     private bool _suppressAiLoad;
 
@@ -84,7 +85,8 @@ public partial class SettingsViewModel : PageViewModel
         IAppSettingsRepository settings,
         IDialogService dialogs,
         SeasonSettingsViewModel seasonSettings,
-        RuntimeSettingsViewModel runtimeSettings)
+        RuntimeSettingsViewModel runtimeSettings,
+        UpdateSettingsViewModel updateSettings)
     {
         _paths = paths;
         _session = session;
@@ -95,6 +97,7 @@ public partial class SettingsViewModel : PageViewModel
         _dialogs = dialogs;
         _seasonSettings = seasonSettings;
         _runtimeSettings = runtimeSettings;
+        _updateSettings = updateSettings;
 
         foreach (var provider in AiProviderCatalog.Defaults)
         {
@@ -109,7 +112,7 @@ public partial class SettingsViewModel : PageViewModel
 
     public override string Title => "设置";
 
-    public override string Subtitle => "AI 服务、运行数据与后续能力";
+    public override string Subtitle => "AI 服务、运行数据与软件更新";
 
     public override string NavGlyph => "设";
 
@@ -118,6 +121,8 @@ public partial class SettingsViewModel : PageViewModel
     public SeasonSettingsViewModel Season => _seasonSettings;
 
     public RuntimeSettingsViewModel RuntimeSettings => _runtimeSettings;
+
+    public UpdateSettingsViewModel Update => _updateSettings;
 
     public override async Task ActivateAsync()
     {
@@ -134,6 +139,7 @@ public partial class SettingsViewModel : PageViewModel
         await LoadActiveAiProviderAsync();
         await _seasonSettings.LoadAsync();
         await _runtimeSettings.LoadAsync();
+        await _updateSettings.LoadAsync();
     }
 
     [RelayCommand]

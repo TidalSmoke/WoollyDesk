@@ -96,7 +96,7 @@
                         <TextBlock Text="{Binding ThemeName}" FontSize="11.5" Foreground="#7A6636" />
                     </Border>
                     <Border Style="{StaticResource ChipBorderStyle}" Background="{StaticResource PeachBrush}">
-                        <TextBlock Text="V0.5" FontSize="11.5" Foreground="#7A5B5C" />
+                        <TextBlock Text="{Binding AppVersionText}" FontSize="11.5" Foreground="#7A5B5C" />
                     </Border>
                 </StackPanel>
             </Grid>

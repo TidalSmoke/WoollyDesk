@@ -45,6 +45,9 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<PageViewModel> Pages { get; }
 
+    public string AppVersionText =>
+        "V" + (typeof(MainViewModel).Assembly.GetName().Version?.ToString(2) ?? "0.0");
+
     public async Task InitializeAsync()
     {
         try

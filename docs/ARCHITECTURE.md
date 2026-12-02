@@ -1,4 +1,4 @@
-﻿# WoollyDesk 架构说明（V0.1）
+﻿# WoollyDesk 架构说明（V0.6）
 
 ## 1. 设计目标
 
@@ -41,8 +41,8 @@
 | 项目 | 职责 | 关键类型 |
 | --- | --- | --- |
 | Domain | 分类 ID、文件夹投影、分类映射、快照/事务模型、路径安全规则、端口接口 | `CategoryCatalog`、`PathSafety`、`IconSnapshot`、`IconTransaction`、`IIconEngine` |
-| Application | 桌面会话、分类持久化、主题解析、批量应用、历史查询、启动恢复、AI 匹配编排、季节调度 | `DesktopSession`、`IconApplicationService`、`HistoryService`、`AiMatchingService`、`SeasonThemeService` |
-| Infrastructure | SQLite（事务/文件夹/分类/设置/AI 配置）、快照日志、主题资产、ICO/PNG 校验、ZIP 导入/移除、AI 客户端、DPAPI 凭据 | `SqliteIconTransactionRepository`、`FileSystemSnapshotStore`、`SecureZipThemeInstaller`、`AiProviderClient`、`DpapiCredentialStore` |
+| Application | 桌面会话、分类持久化、主题解析、批量应用、历史查询、启动恢复、AI 匹配编排、季节调度、更新检查编排 | `DesktopSession`、`IconApplicationService`、`HistoryService`、`AiMatchingService`、`SeasonThemeService`、`UpdateCheckService` |
+| Infrastructure | SQLite（事务/文件夹/分类/设置/AI 配置）、快照日志、主题资产、ICO/PNG 校验、ZIP 导入/移除、AI 客户端、DPAPI 凭据、GitHub Releases 客户端 | `SqliteIconTransactionRepository`、`FileSystemSnapshotStore`、`SecureZipThemeInstaller`、`AiProviderClient`、`DpapiCredentialStore`、`GitHubReleaseFeed` |
 | Windows | Known Folder、只读扫描、目录身份、desktop.ini 编解码、原子写入、Shell 通知、开机启动注册表 | `WindowsDesktopScanner`、`WindowsIconEngine`、`RegistryAutoStartService` |
 | App | 马卡龙 WPF 外壳、七个页面、托盘/运行机制、组合根 | `MainViewModel`、`AiMatchViewModel`、`SeasonSettingsViewModel`、`RuntimeController` |
 
@@ -76,7 +76,23 @@ IconApplicationService（主题分类 → ICO 绝对路径）
       7. 汇总状态：Applied / RolledBack / RecoveryRequired
 ```
 
-### 4.3 撤销 / 恢复
+### 4.3 更新检查（只读）
+
+```
+UpdateCheckService
+  → IUpdateFeed.GetLatestAsync（GitHubReleaseFeed）
+  → https://api.github.com/repos/TidalSmoke/WoollyDesk/releases/latest
+  → 跳过 draft / prerelease
+  → 解析 tag、发布页、setup.exe 资产、发布时间
+  → AppVersion 比较当前程序集版本
+  → UpdateCheckResult（UpToDate / UpdateAvailable / Failed）
+```
+
+- 15 秒超时；异常只记录日志并返回失败，不影响启动。
+- 不下载、不安装、不写 `desktop.ini`；发布页与安装包链接仅允许 `https://github.com/...`。
+- 启动检查结果每个新版本只提示一次；偏好存入 `app_settings`。
+
+### 4.4 撤销 / 恢复
 
 - `RestoreTransactionAsync`：读取原事务每个条目的**操作前快照**，逐项恢复。
 - `RestoreSnapshotAsync`：恢复单个快照。

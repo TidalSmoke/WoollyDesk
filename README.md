@@ -4,7 +4,7 @@
 
 **美化桌面，而不是接管桌面。**
 
-当前版本：**V0.5 系统运行机制**（2026-12-02）
+当前版本：**V0.6 内置更新检查**（2026-12-02）
 
 ![概览](docs/screenshots/overview.png)
 
@@ -13,11 +13,11 @@
 ## 下载
 
 - [**GitHub Releases（推荐）**](https://github.com/TidalSmoke/WoollyDesk/releases/latest)
-- [安装包 WoollyDesk-0.5.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.5.0/WoollyDesk-0.5.0-setup.exe)（66.2 MB）
-- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.5.0/WoollyDesk-0.5.0-win-x64-portable.zip)（87.2 MB）
-- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.5.0/WoollyDesk-0.5.0-win-x64.zip)（16.9 MB）
-- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.5.0/WoollyDesk-0.5.0-source.zip)（16.4 MB）
-- [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.5.0/SHA256SUMS.txt)
+- [安装包 WoollyDesk-0.6.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-setup.exe)（66.3 MB）
+- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-win-x64-portable.zip)（87.4 MB）
+- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-win-x64.zip)（17.1 MB）
+- [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/WoollyDesk-0.6.0-source.zip)（16.4 MB）
+- [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.6.0/SHA256SUMS.txt)
 
 安装包按当前用户安装，无需管理员；卸载只移除程序文件，不删除程序数据，不触碰桌面和用户文件。
 
@@ -33,6 +33,7 @@
 | V0.4 | 季节 / 节日主题、可编辑日期、提醒 / 自动切换、暂停与手动锁定 | ✅ |
 | V0.5 | 托盘、开机启动、低频季节检查、单实例运行 | ✅ |
 | V1.0 | 安装包、卸载、全量回归、正式发布 | ✅ 已发布 GitHub Release v0.5.0 |
+| V0.6 | 内置 GitHub Releases 更新检查、启动提示、版本与发布页入口 | ✅ 本次新增 |
 
 ---
 
@@ -74,6 +75,15 @@
 - 开机启动：HKCU Run，仅用户明确开启；失败不影响程序。
 - 低频检查：启动 + 30 分钟一次，只做日历判断；需要时复用事务引擎。
 - 单实例运行；系统关机/注销时正确退出，不残留托盘图标。
+
+### 内置更新检查（V0.6）
+
+- 设置页新增「软件更新」：显示当前版本、最新正式版本、检查状态与发布说明摘要。
+- 手动「立即检查」+ 可选「启动时自动检查更新」；默认开启，可在设置中关闭。
+- 只访问 GitHub Releases API，读取公开版本信息；不上传桌面路径、文件夹名称或使用数据。
+- 只比较版本并给出发布页/安装包入口，**不会自动下载、静默安装或修改任何文件**。
+- 同一新版本只提示一次；网络失败、超时、版本号异常时静默回退，不影响主流程。
+- 发布页与安装包链接仅允许 `https://github.com/...`，避免把任意地址交给系统浏览器。
 
 ### 界面
 
@@ -117,7 +127,7 @@ dotnet test WoollyDesk.slnx
 dotnet publish src\WoollyDesk.App\WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -o publish\portable
 ```
 
-实际结果：**155 / 155 自动化测试通过**（Domain 62、Windows 49、Application 34、P0 安全 10）。
+实际结果：**178 / 178 自动化测试通过**（Domain 62、Windows 49、Application 57、P0 安全 10）。
 
 安装包（Inno Setup 7）：
 

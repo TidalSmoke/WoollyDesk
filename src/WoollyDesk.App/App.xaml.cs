@@ -13,6 +13,7 @@ using WoollyDesk.Application.Icons;
 using WoollyDesk.Application.Matching;
 using WoollyDesk.Application.Recovery;
 using WoollyDesk.Application.Seasons;
+using WoollyDesk.Application.Updates;
 using WoollyDesk.Domain.Abstractions;
 using WoollyDesk.Domain.Ai;
 using WoollyDesk.Infrastructure.Ai;
@@ -20,6 +21,7 @@ using WoollyDesk.Domain.Safety;
 using WoollyDesk.Infrastructure.Persistence;
 using WoollyDesk.Infrastructure.Storage;
 using WoollyDesk.Infrastructure.Themes;
+using WoollyDesk.Infrastructure.Updates;
 using WoollyDesk.Windows.Icons;
 using WoollyDesk.Windows.Scanning;
 using WoollyDesk.Windows.Shell;
@@ -119,9 +121,16 @@ public partial class App : System.Windows.Application
         services.AddSingleton<AiMatchingService>();
         services.AddSingleton<IAutoStartService, RegistryAutoStartService>();
         services.AddSingleton<SeasonThemeService>();
+        services.AddSingleton<IUpdateFeed, GitHubReleaseFeed>();
+        services.AddSingleton(sp => new UpdateCheckService(
+            sp.GetRequiredService<IUpdateFeed>(),
+            sp.GetRequiredService<IAppSettingsRepository>(),
+            typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
+            sp.GetRequiredService<ILogger<UpdateCheckService>>()));
         services.AddSingleton<RuntimeController>();
         services.AddSingleton<SeasonSettingsViewModel>();
         services.AddSingleton<RuntimeSettingsViewModel>();
+        services.AddSingleton<UpdateSettingsViewModel>();
         services.AddSingleton<IconPreviewService>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<NavigationService>();
@@ -184,10 +193,65 @@ public partial class App : System.Windows.Application
 
             await _services.GetRequiredService<MainViewModel>().InitializeAsync();
             await _services.GetRequiredService<RuntimeController>().InitializeAsync();
+            await CheckForUpdatesAsync();
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "应用初始化失败。");
+        }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var updates = _services.GetRequiredService<UpdateCheckService>();
+            var result = await updates.CheckOnStartupAsync();
+
+            if (result is not { HasUpdate: true } || result.Release is null)
+            {
+                return;
+            }
+
+            if (!await updates.ShouldNotifyAsync(result))
+            {
+                return;
+            }
+
+#if DEBUG
+            // 仅开发版：UI 自动化验收时可抑制启动弹窗，仍保留手动检查结果。
+            if (string.Equals(
+                    Environment.GetEnvironmentVariable("WOLLYDESK_UPDATE_NO_PROMPT"),
+                    "1",
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+#endif
+
+            var release = result.Release;
+            var dialogs = _services.GetRequiredService<IDialogService>();
+            var open = dialogs.Confirm(
+                "发现新版本",
+                $"发现 WoollyDesk v{release.VersionText}（当前 v{result.CurrentVersion}）。\n\n" +
+                $"{release.Title}\n\n" +
+                "是否打开发布页查看更新内容？更新不会自动下载或安装。");
+
+            await updates.MarkNotifiedAsync(release.VersionText);
+
+            if (open && !UpdateLinkLauncher.TryOpen(release.ReleasePageUrl, out var error))
+            {
+                dialogs.ShowError("打开发布页", error ?? "链接不可用。");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "启动时检查更新失败。");
         }
     }
 

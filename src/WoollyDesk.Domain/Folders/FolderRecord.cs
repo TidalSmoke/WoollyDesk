@@ -40,4 +40,6 @@ public static class AppSettingKeys
     public const string SeasonLastPromptDate = "season.last_prompt_date";
     public const string TrayEnabled = "runtime.tray_enabled";
     public const string LaunchAtStartup = "runtime.launch_at_startup";
+    public const string UpdateCheckOnStartup = "update.check_on_startup";
+    public const string UpdateLastNotifiedVersion = "update.last_notified_version";
 }
