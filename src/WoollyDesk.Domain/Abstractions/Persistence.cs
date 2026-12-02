@@ -20,5 +20,11 @@ public interface IIconTransactionRepository
 
     Task<IReadOnlyList<IconTransaction>> GetRecentAsync(int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// 按条件查询一页事务，并返回筛选后的总数。
+    /// 实现必须在数据库不可读时降级到独立事务日志，语义与 SQL 查询一致。
+    /// </summary>
+    Task<TransactionPage> QueryAsync(TransactionQuery query, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<IconTransaction>> GetByFolderAsync(string folderPath, int limit, CancellationToken cancellationToken = default);
 }

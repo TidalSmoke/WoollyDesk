@@ -11,7 +11,10 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid Margin="2,0,2,10">
@@ -20,7 +23,28 @@
                             HorizontalAlignment="Right" />
                 </Grid>
 
-                <Grid Grid.Row="1">
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="2,0,2,8">
+                    <ComboBox Width="140" Style="{StaticResource ComboBoxStyle}"
+                              ItemsSource="{Binding KindFilters}" SelectedItem="{Binding KindFilter}"
+                              DisplayMemberPath="Label" ToolTip="按事务类型筛选"
+                              AutomationProperties.AutomationId="HistoryKindFilter" />
+                    <ComboBox Width="140" Margin="8,0,0,0" Style="{StaticResource ComboBoxStyle}"
+                              ItemsSource="{Binding StateFilters}" SelectedItem="{Binding StateFilter}"
+                              DisplayMemberPath="Label" ToolTip="按事务状态筛选"
+                              AutomationProperties.AutomationId="HistoryStateFilter" />
+                </StackPanel>
+
+                <Grid Grid.Row="2" Margin="2,0,2,8">
+                    <TextBox Style="{StaticResource InputTextBoxStyle}"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="按文件夹路径或事务备注搜索"
+                             AutomationProperties.AutomationId="HistorySearchBox" />
+                    <TextBlock Text="搜索文件夹路径或备注" FontSize="12" Foreground="#A8AFA9" Margin="14,0,0,0"
+                               VerticalAlignment="Center" IsHitTestVisible="False"
+                               Visibility="{Binding IsSearchEmpty, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
+
+                <Grid Grid.Row="3">
                     <ListBox ItemsSource="{Binding Entries}"
                              SelectedItem="{Binding SelectedEntry}"
                              Background="Transparent"
@@ -46,9 +70,20 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <TextBlock Text="暂无历史记录。" FontSize="11.5" Foreground="#A8AFA9"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding EmptyText}" FontSize="11.5" Foreground="#A8AFA9"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                Visibility="{Binding HasEntries, Converter={StaticResource InverseBoolToVisibility}}" />
+                </Grid>
+
+                <Grid Grid.Row="4" Margin="2,8,2,0">
+                    <Button Content="上一页" Command="{Binding PreviousPageCommand}" Style="{StaticResource GhostButtonStyle}"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.AutomationId="HistoryPrevPageButton" />
+                    <TextBlock Text="{Binding PageSummaryText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Button Content="下一页" Command="{Binding NextPageCommand}" Style="{StaticResource GhostButtonStyle}"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="HistoryNextPageButton" />
                 </Grid>
             </Grid>
         </Border>

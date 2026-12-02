@@ -154,6 +154,67 @@ public sealed class SqliteIconTransactionRepository : IIconTransactionRepository
         return Task.FromResult(fallback);
     }
 
+    public Task<TransactionPage> QueryAsync(TransactionQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var offset = Math.Max(query.Offset, 0);
+        var limit = Math.Clamp(query.Limit, 1, 200);
+        var search = string.IsNullOrWhiteSpace(query.SearchText) ? null : query.SearchText.Trim();
+
+        var conditions = new List<string>();
+        var parameters = new Dictionary<string, object?>();
+        if (query.Kind is { } kind)
+        {
+            conditions.Add("kind = $kind");
+            parameters["$kind"] = (int)kind;
+        }
+
+        if (query.State is { } state)
+        {
+            conditions.Add("state = $state");
+            parameters["$state"] = (int)state;
+        }
+
+        if (search is not null)
+        {
+            conditions.Add("""
+                (note LIKE $search ESCAPE '\' OR EXISTS (
+                    SELECT 1 FROM icon_transaction_items i
+                    WHERE i.transaction_id = icon_transactions.id AND i.folder_path LIKE $search ESCAPE '\'))
+                """);
+            parameters["$search"] = "%" + EscapeLike(search) + "%";
+        }
+
+        var whereClause = conditions.Count > 0 ? string.Join(" AND ", conditions) : null;
+
+        if (_database.TryOpen(out var connection, out _) && connection is not null)
+        {
+            try
+            {
+                using (connection)
+                {
+                    var total = CountTransactions(connection, whereClause, parameters);
+                    var transactions = ReadTransactions(connection, whereClause, limit, offset, parameters);
+                    return Task.FromResult(new TransactionPage(transactions, total));
+                }
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or InvalidOperationException)
+            {
+                _logger.LogWarning(ex, "数据库不可读，历史查询改用事务日志。");
+            }
+        }
+
+        var matched = _journal.ReadAll()
+            .Where(t => MatchesQuery(t, query.Kind, query.State, search))
+            .OrderByDescending(static t => t.CreatedUtc)
+            .ToList();
+
+        IReadOnlyList<IconTransaction> page = matched.Skip(offset).Take(limit).ToList();
+        return Task.FromResult(new TransactionPage(page, matched.Count));
+    }
+
     public Task<IReadOnlyList<IconTransaction>> GetByFolderAsync(
         string folderPath,
         int limit,
@@ -331,7 +392,9 @@ public sealed class SqliteIconTransactionRepository : IIconTransactionRepository
     private static IReadOnlyList<IconTransaction> ReadTransactions(
         SqliteConnection connection,
         string? whereClause,
-        int limit)
+        int limit,
+        int offset = 0,
+        IReadOnlyDictionary<string, object?>? parameters = null)
     {
         using var command = connection.CreateCommand();
         command.CommandText = $"""
@@ -339,9 +402,11 @@ public sealed class SqliteIconTransactionRepository : IIconTransactionRepository
             FROM icon_transactions
             {(whereClause is null ? string.Empty : "WHERE " + whereClause)}
             ORDER BY created_utc DESC
-            LIMIT $limit;
+            LIMIT $limit OFFSET $offset;
             """;
         command.Parameters.AddWithValue("$limit", limit);
+        command.Parameters.AddWithValue("$offset", offset);
+        BindParameters(command, parameters);
 
         var transactions = new List<IconTransaction>();
         using (var reader = command.ExecuteReader())
@@ -371,6 +436,67 @@ public sealed class SqliteIconTransactionRepository : IIconTransactionRepository
 
         return transactions;
     }
+
+    private static int CountTransactions(
+        SqliteConnection connection,
+        string? whereClause,
+        IReadOnlyDictionary<string, object?>? parameters)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT COUNT(*) FROM icon_transactions
+            {(whereClause is null ? string.Empty : "WHERE " + whereClause)};
+            """;
+        BindParameters(command, parameters);
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    private static void BindParameters(SqliteCommand command, IReadOnlyDictionary<string, object?>? parameters)
+    {
+        if (parameters is null)
+        {
+            return;
+        }
+
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        }
+    }
+
+    /// <summary>日志降级时与 SQL 查询保持一致的筛选语义。</summary>
+    private static bool MatchesQuery(
+        IconTransaction transaction,
+        TransactionKind? kind,
+        TransactionState? state,
+        string? search)
+    {
+        if (kind is not null && transaction.Kind != kind)
+        {
+            return false;
+        }
+
+        if (state is not null && transaction.State != state)
+        {
+            return false;
+        }
+
+        if (search is not null)
+        {
+            var noteMatch = transaction.Note?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
+            var folderMatch = transaction.Items.Any(
+                i => i.FolderPath.Contains(search, StringComparison.OrdinalIgnoreCase));
+            if (!noteMatch && !folderMatch)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string EscapeLike(string text) =>
+        text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private static IconTransaction ReadTransaction(SqliteDataReader reader) => new()
     {

@@ -81,6 +81,35 @@ public static class DisplayPalette
     }
 }
 
+public sealed record HistoryKindFilter(string Label, TransactionKind? Kind);
+
+public sealed record HistoryStateFilter(string Label, TransactionState? State);
+
+/// <summary>历史页筛选下拉选项：首项为「全部」，其余复用统一显示文本。</summary>
+public static class HistoryFilters
+{
+    public static IReadOnlyList<HistoryKindFilter> Kinds { get; } =
+    [
+        new("全部类型", null),
+        new(DisplayText.Kind(TransactionKind.Apply), TransactionKind.Apply),
+        new(DisplayText.Kind(TransactionKind.Restore), TransactionKind.Restore),
+        new(DisplayText.Kind(TransactionKind.ResetToDefault), TransactionKind.ResetToDefault),
+        new(DisplayText.Kind(TransactionKind.SeasonSwitch), TransactionKind.SeasonSwitch),
+    ];
+
+    public static IReadOnlyList<HistoryStateFilter> States { get; } =
+    [
+        new("全部状态", null),
+        new(DisplayText.State(TransactionState.Applied), TransactionState.Applied),
+        new(DisplayText.State(TransactionState.RolledBack), TransactionState.RolledBack),
+        new(DisplayText.State(TransactionState.RecoveryRequired), TransactionState.RecoveryRequired),
+        new(DisplayText.State(TransactionState.Failed), TransactionState.Failed),
+        new(DisplayText.State(TransactionState.Prepared), TransactionState.Prepared),
+        new(DisplayText.State(TransactionState.Applying), TransactionState.Applying),
+        new(DisplayText.State(TransactionState.RollingBack), TransactionState.RollingBack),
+    ];
+}
+
 public sealed class HistoryItemRow
 {
     public HistoryItemRow(HistoryItemView item)
