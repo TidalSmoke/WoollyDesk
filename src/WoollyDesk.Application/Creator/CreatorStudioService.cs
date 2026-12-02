@@ -1,0 +1,310 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using WoollyDesk.Domain.Abstractions;
+using WoollyDesk.Domain.Categories;
+using WoollyDesk.Domain.Creator;
+using WoollyDesk.Domain.Safety;
+using WoollyDesk.Domain.Themes;
+
+namespace WoollyDesk.Application.Creator;
+
+/// <summary>
+/// 创作工坊用例：导入、质量检测、标准化、七尺寸 ICO、草稿保存、主题打包和安装。
+/// 不直接操作真实桌面，也不覆盖已安装主题版本。
+/// </summary>
+public sealed class CreatorStudioService
+{
+    private static readonly Regex ThemeIdPattern = new(
+        "^[a-z0-9][a-z0-9._-]{0,63}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private readonly ICreatorImageService _images;
+    private readonly ICreatorDraftStore _drafts;
+    private readonly ICreatorThemePackager _packager;
+    private readonly IThemeInstaller _installer;
+    private readonly ILogger<CreatorStudioService> _logger;
+
+    public CreatorStudioService(
+        ICreatorImageService images,
+        ICreatorDraftStore drafts,
+        ICreatorThemePackager packager,
+        IThemeInstaller installer,
+        ILogger<CreatorStudioService> logger)
+    {
+        _images = images;
+        _drafts = drafts;
+        _packager = packager;
+        _installer = installer;
+        _logger = logger;
+    }
+
+    public async Task<CreatorDraft> CreateDraftAsync(
+        string? name = null,
+        CancellationToken cancellationToken = default)
+    {
+        var displayName = string.IsNullOrWhiteSpace(name) ? "我的主题" : name.Trim();
+        var themeId = Slug(displayName);
+        if (themeId.Length == 0)
+        {
+            themeId = "my-theme";
+        }
+
+        var draft = new CreatorDraft
+        {
+            DraftId = Guid.NewGuid().ToString("N"),
+            ThemeId = themeId,
+            Name = displayName,
+            Version = "1.0.0",
+            Author = Environment.UserName,
+            Description = string.Empty,
+        };
+
+        await _drafts.SaveAsync(draft, cancellationToken);
+        return draft;
+    }
+
+    public Task<CreatorDraft?> LoadDraftAsync(string draftId, CancellationToken cancellationToken = default) =>
+        _drafts.LoadAsync(draftId, cancellationToken);
+
+    public Task<IReadOnlyList<CreatorDraftSummary>> ListDraftsAsync(CancellationToken cancellationToken = default) =>
+        _drafts.ListAsync(cancellationToken);
+
+    public Task SaveDraftAsync(CreatorDraft draft, CancellationToken cancellationToken = default) =>
+        _drafts.SaveAsync(draft, cancellationToken);
+
+    public string ResolveDraftPath(CreatorDraft draft, string relativePath)
+    {
+        var root = _drafts.GetDraftDirectory(draft.DraftId);
+        var full = Path.GetFullPath(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        if (!PathSafety.IsPathWithin(full, root))
+        {
+            throw new InvalidOperationException("草稿资源路径越界。");
+        }
+
+        return full;
+    }
+
+    public CategoryRecommendation RecommendCategory(string sourcePath)
+    {
+        var stem = Path.GetFileNameWithoutExtension(sourcePath);
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            return new CategoryRecommendation(null, "无法从文件名识别分类，请手动选择。");
+        }
+
+        if (CategoryCatalog.TryParse(stem, out var exact))
+        {
+            return new CategoryRecommendation(exact, $"文件名匹配「{CategoryCatalog.DisplayNameOf(exact)}」。");
+        }
+
+        var normalized = Normalize(stem);
+        var matches = new HashSet<CategoryId>();
+        foreach (var definition in CategoryCatalog.All)
+        {
+            foreach (var keyword in definition.Aliases
+                         .Concat(definition.Keywords)
+                         .Concat([definition.DisplayName]))
+            {
+                var normalizedKeyword = Normalize(keyword);
+                if (normalizedKeyword.Length >= 2 &&
+                    normalized.Contains(normalizedKeyword, StringComparison.Ordinal))
+                {
+                    matches.Add(definition.Id);
+                    break;
+                }
+            }
+        }
+
+        if (matches.Count == 1)
+        {
+            var category = matches.Single();
+            return new CategoryRecommendation(category, $"文件名关键词匹配「{CategoryCatalog.DisplayNameOf(category)}」。");
+        }
+
+        return matches.Count > 1
+            ? new CategoryRecommendation(null, "文件名同时匹配多个分类，请手动选择，避免静默覆盖。")
+            : new CategoryRecommendation(null, "未从文件名识别分类，请手动选择。");
+    }
+
+    public async Task<CreatorAssetResult> ImportAssetAsync(
+        CreatorDraft draft,
+        CategoryId category,
+        string sourcePath,
+        ImageNormalizationOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        if (!PathSafety.IsLocalAbsolutePath(sourcePath) || !File.Exists(sourcePath))
+        {
+            return new CreatorAssetResult(false, "素材必须是已存在的本地文件。", category, null);
+        }
+
+        var extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+        if (extension is not (".png" or ".ico"))
+        {
+            return new CreatorAssetResult(false, "仅支持 PNG 或 ICO 素材。", category, null);
+        }
+
+        var key = CategoryCatalog.ToKey(category);
+        var draftRoot = _drafts.GetDraftDirectory(draft.DraftId);
+        var sources = Path.Combine(draftRoot, "Sources");
+        var processed = Path.Combine(draftRoot, "Processed");
+        Directory.CreateDirectory(sources);
+        Directory.CreateDirectory(processed);
+
+        IconQualityReport quality;
+        try
+        {
+            quality = await _images.AnalyzeAsync(sourcePath, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "素材分析失败：{Path}", sourcePath);
+            return new CreatorAssetResult(false, "无法解码素材：" + ex.Message, category, null);
+        }
+
+        if (!quality.CanUse)
+        {
+            return new CreatorAssetResult(
+                false,
+                string.Join(" ", quality.Issues.Where(static i => i.Severity == IconQualitySeverity.Error).Select(static i => i.Message)),
+                category,
+                null);
+        }
+
+        var sourceCopy = Path.Combine(sources, key + extension);
+        var processedPng = Path.Combine(processed, key + ".png");
+        var processedIco = Path.Combine(processed, key + ".ico");
+
+        try
+        {
+            if (!string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(sourceCopy), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(sourcePath, sourceCopy, overwrite: true);
+            }
+
+            await _images.NormalizeAsync(
+                sourceCopy,
+                processedPng,
+                options ?? ImageNormalizationOptions.Default,
+                cancellationToken);
+
+            var ico = await _images.EncodeIcoAsync(processedPng, processedIco, cancellationToken);
+            if (!ico.Success)
+            {
+                TryDelete(processedPng);
+                return new CreatorAssetResult(false, ico.Error ?? "ICO 编码失败。", category, null);
+            }
+
+            var asset = new CreatorDraftAsset(
+                key,
+                ToRelative(draftRoot, sourceCopy),
+                ToRelative(draftRoot, processedPng),
+                ToRelative(draftRoot, processedIco),
+                Path.GetFileName(sourcePath),
+                quality);
+
+            draft.Categories[key] = asset;
+            await _drafts.SaveAsync(draft, cancellationToken);
+            return new CreatorAssetResult(true, null, category, asset);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _logger.LogWarning(ex, "素材导入失败：{Path}", sourcePath);
+            return new CreatorAssetResult(false, "素材导入失败：" + ex.Message, category, null);
+        }
+    }
+
+    public Task<CreatorAssetResult> RemoveAssetAsync(
+        CreatorDraft draft,
+        CategoryId category,
+        CancellationToken cancellationToken = default)
+    {
+        var key = CategoryCatalog.ToKey(category);
+        var removed = draft.Categories.Remove(key);
+        if (!removed)
+        {
+            return Task.FromResult(new CreatorAssetResult(false, "该分类还没有素材。", category, null));
+        }
+
+        return SaveAndReturnAsync(draft, category, cancellationToken);
+    }
+
+    public Task<CreatorPackageResult> ExportAsync(
+        CreatorDraft draft,
+        string outputZipPath,
+        CancellationToken cancellationToken = default) =>
+        _packager.BuildAsync(draft, outputZipPath, cancellationToken);
+
+    public Task<ThemeImportResult> InstallAsync(
+        string zipPath,
+        CancellationToken cancellationToken = default) =>
+        _installer.ImportFromZipAsync(zipPath, cancellationToken);
+
+    private async Task<CreatorAssetResult> SaveAndReturnAsync(
+        CreatorDraft draft,
+        CategoryId category,
+        CancellationToken cancellationToken)
+    {
+        await _drafts.SaveAsync(draft, cancellationToken);
+        return new CreatorAssetResult(true, null, category, null);
+    }
+
+    private static string ToRelative(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    private static string Normalize(string value)
+    {
+        var buffer = new char[value.Length];
+        var length = 0;
+        foreach (var ch in value.Trim())
+        {
+            if (char.IsWhiteSpace(ch) || ch is '/' or '\\' or '-' or '_' or '.')
+            {
+                continue;
+            }
+
+            buffer[length++] = char.ToLowerInvariant(ch);
+        }
+
+        return new string(buffer, 0, length);
+    }
+
+    private static string Slug(string value)
+    {
+        var lower = value.Trim().ToLowerInvariant();
+        var chars = lower.Select(static ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray();
+        var slug = new string(chars).Trim('-');
+        while (slug.Contains("--", StringComparison.Ordinal))
+        {
+            slug = slug.Replace("--", "-", StringComparison.Ordinal);
+        }
+
+        if (!ThemeIdPattern.IsMatch(slug))
+        {
+            return "my-theme";
+        }
+
+        return slug[..Math.Min(slug.Length, 64)];
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception)
+        {
+            // 清理失败不影响错误返回。
+        }
+    }
+}

@@ -1,4 +1,4 @@
-﻿# WoollyDesk 架构说明（V0.8）
+﻿# WoollyDesk 架构说明（V0.9）
 
 ## 1. 设计目标
 
@@ -42,7 +42,7 @@
 | --- | --- | --- |
 | Domain | 分类 ID、文件夹投影、分类映射、快照/事务模型、路径安全规则、端口接口 | `CategoryCatalog`、`PathSafety`、`IconSnapshot`、`IconTransaction`、`IIconEngine` |
 | Application | 桌面会话、分类持久化、主题解析、批量应用、历史查询、启动恢复、AI 匹配编排、季节调度、更新检查编排 | `DesktopSession`、`IconApplicationService`、`HistoryService`、`AiMatchingService`、`SeasonThemeService`、`UpdateCheckService` |
-| Infrastructure | SQLite（事务/文件夹/分类/设置/AI 配置）、快照日志、主题资产、ICO/PNG 校验、ZIP 导入/移除、AI 客户端、DPAPI 凭据、GitHub Releases 客户端 | `SqliteIconTransactionRepository`、`FileSystemSnapshotStore`、`SecureZipThemeInstaller`、`AiProviderClient`、`DpapiCredentialStore`、`GitHubReleaseFeed` |
+| Infrastructure | SQLite（事务/文件夹/分类/设置/AI 配置）、快照日志、主题资产、ICO/PNG 校验、ZIP 导入/移除、AI 客户端、DPAPI 凭据、GitHub Releases 客户端、Creator 图像处理/草稿/主题打包 | `SqliteIconTransactionRepository`、`FileSystemSnapshotStore`、`SecureZipThemeInstaller`、`AiProviderClient`、`DpapiCredentialStore`、`GitHubReleaseFeed`、`IconQualityAnalyzer`、`ImageNormalizer`、`MultiSizeIcoEncoder`、`CreatorThemePackager` |
 | Windows | Known Folder、只读扫描、目录身份、desktop.ini 编解码、原子写入、Shell 通知、开机启动注册表、桌面视图图标大小 | `WindowsDesktopScanner`、`WindowsIconEngine`、`RegistryAutoStartService`、`WindowsDesktopIconSizeService` |
 | App | 马卡龙 WPF 外壳、七个页面、托盘/运行机制、组合根 | `MainViewModel`、`AiMatchViewModel`、`SeasonSettingsViewModel`、`RuntimeController` |
 
@@ -254,7 +254,25 @@ HistoryViewModel（类型/状态筛选、关键词、页码）
 - LIKE 的 `%`、`_`、`\` 转义；limit 1–200，offset 非负。
 - 搜索结果包含文件夹路径或事务备注，大小写不敏感。
 
-### 4.11 运行机制（V0.5）
+### 4.11 Creator Studio（V0.9）
+
+```
+CreatorStudioViewModel
+  → CreatorStudioService（导入/质量检测/标准化/草稿/导出/安装编排）
+       → ICreatorImageService（Infrastructure/Imaging，CPU 线程池）
+            IconQualityAnalyzer → ImageNormalizer → MultiSizeIcoEncoder
+       → ICreatorDraftStore（CreatorDrafts/<draftId>/draft.json + Sources/Processed）
+       → ICreatorThemePackager（Staging → theme.json + ico/png/previews → ZIP）
+       → IThemeInstaller（现有 SecureZipThemeInstaller，重新校验并安装）
+```
+
+- 图像解码/编码使用 WPF `BitmapDecoder`/`PngBitmapEncoder`，不引入第三方图像库。
+- 标准化与缩放使用预乘 alpha；输出 1024×1024 透明 PNG。
+- ICO 七层均为真实 PNG 图层；编码后调用 `IcoValidator`。
+- 草稿与正式主题分离；安装后资源仍不可变，同 ID+版本拒绝覆盖。
+- 创作流程不调用 `WindowsIconEngine`，不触碰真实桌面。
+
+### 4.12 运行机制（V0.5）
 
 - `RuntimeController`（App 层）负责托盘、开机启动、关闭行为与 30 分钟低频检查。
 - 托盘使用 `NotifyIcon`；菜单：打开主界面、切换主题、暂停季节主题、退出。
