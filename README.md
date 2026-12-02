@@ -14,8 +14,8 @@
 
 - [**GitHub Releases（推荐）**](https://github.com/TidalSmoke/WoollyDesk/releases/latest)
 - [安装包 WoollyDesk-0.7.0-setup.exe](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-setup.exe)（66.3 MB）
-- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64-portable.zip)（87.4 MB）
-- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64.zip)（17.1 MB）
+- [便携版 portable.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64-portable.zip)（89.7 MB）
+- [轻量版 win-x64.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-win-x64.zip)（17.2 MB）
 - [完整源码 source.zip](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/WoollyDesk-0.7.0-source.zip)（16.6 MB）
 - [SHA256SUMS.txt](https://github.com/TidalSmoke/WoollyDesk/releases/download/v0.7.0/SHA256SUMS.txt)
 
@@ -111,6 +111,10 @@
 | 季节与运行设置 | 实时预览（整套主题） |
 | --- | --- |
 | ![季节设置](docs/screenshots/settings-season.png) | ![实时预览](docs/screenshots/preview-whole.png) |
+
+| 桌面图标大小 | 内置更新检查 |
+| --- | --- |
+| ![桌面图标大小](docs/screenshots/settings-icon-size.png) | ![内置更新检查](docs/screenshots/settings-update.png) |
 
 > 截图使用隔离沙箱桌面，文件夹与主题为演示数据。
 

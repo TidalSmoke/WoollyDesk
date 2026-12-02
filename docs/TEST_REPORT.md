@@ -15,7 +15,7 @@
 | .NET Desktop Runtime | 10.0.1 |
 | 测试框架 | xUnit 2.9.2 / Microsoft.NET.Test.Sdk 17.12.0 |
 | UI 自动化 | UIAutomationClient + PrintWindow（DPI aware） |
-| 安装包构建 | Inno Setup 7.1.1（用户目录安装） |
+| 安装包构建 | Inno Setup 6.7.1（GitHub Actions）/ 7.1.1（本地） |
 | 沙箱 | `%WORK%\.artifacts\ui-*`，包含中文名与用户文件 |
 
 ## 2. 构建结果
