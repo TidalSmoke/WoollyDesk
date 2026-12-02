@@ -72,6 +72,15 @@ public partial class ThemeCenterViewModel : PageViewModel
     [ObservableProperty]
     private bool _hasThemes;
 
+    [ObservableProperty]
+    private bool _isImporting;
+
+    [ObservableProperty]
+    private int _importProgress;
+
+    [ObservableProperty]
+    private bool _isImportProgressIndeterminate;
+
     public ThemeCenterViewModel(
         DesktopSession session,
         IThemeInstaller installer,
@@ -111,9 +120,14 @@ public partial class ThemeCenterViewModel : PageViewModel
             StatusText = "主题列表已刷新";
         });
 
-    [RelayCommand]
-    private async Task ImportAsync()
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task ImportAsync(CancellationToken cancellationToken)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         var path = _dialogs.PickZipFile("选择主题包 (.zip)");
         if (path is null)
         {
@@ -122,7 +136,37 @@ public partial class ThemeCenterViewModel : PageViewModel
 
         await RunAsync("正在校验并导入主题包…", async () =>
         {
-            var result = await _installer.ImportFromZipAsync(path);
+            IsImporting = true;
+            IsImportProgressIndeterminate = true;
+            ImportProgress = 0;
+            var progress = new Progress<ThemeImportProgress>(update =>
+            {
+                if (!IsImporting || cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                StatusText = update.Stage;
+                IsImportProgressIndeterminate = update.TotalEntries == 0;
+                ImportProgress = update.TotalEntries > 0 ? update.CompletedEntries * 100 / update.TotalEntries : 0;
+            });
+
+            ThemeImportResult result;
+            try
+            {
+                result = await Task.Run(
+                    () => _installer.ImportFromZipAsync(path, cancellationToken, progress),
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                StatusText = "已取消导入";
+                return;
+            }
+            finally
+            {
+                IsImporting = false;
+            }
 
             if (!result.Success || result.Theme is null)
             {
@@ -159,7 +203,7 @@ public partial class ThemeCenterViewModel : PageViewModel
     [RelayCommand]
     private async Task RemoveThemeAsync(ThemeCardViewModel? card)
     {
-        if (card is null)
+        if (card is null || IsBusy)
         {
             return;
         }

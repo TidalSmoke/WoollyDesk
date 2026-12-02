@@ -11,6 +11,12 @@
             <StackPanel Orientation="Horizontal">
                 <Button Content="导入主题包 (.zip)" Command="{Binding ImportCommand}" Style="{StaticResource PrimaryButtonStyle}"
                         AutomationProperties.AutomationId="ThemeImportButton" />
+                <Button Content="取消导入" Command="{Binding ImportCancelCommand}" Style="{StaticResource GhostButtonStyle}"
+                        Margin="6,0,0,0" Visibility="{Binding IsImporting, Converter={StaticResource BoolToVisibility}}" />
+                <ProgressBar Width="92" Height="6" Margin="8,0,0,0" VerticalAlignment="Center"
+                             Value="{Binding ImportProgress, Mode=OneWay}" IsIndeterminate="{Binding IsImportProgressIndeterminate}"
+                             AutomationProperties.Name="主题导入进度"
+                             Visibility="{Binding IsImporting, Converter={StaticResource BoolToVisibility}}" />
                 <Button Content="刷新" Command="{Binding RefreshCommand}" Style="{StaticResource GhostButtonStyle}" Margin="6,0,0,0" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

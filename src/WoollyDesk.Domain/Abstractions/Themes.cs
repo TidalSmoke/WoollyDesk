@@ -14,10 +14,15 @@ public interface IThemeRepository
 
 public sealed record ThemeImportResult(bool Success, InstalledTheme? Theme, string? Error);
 
+public sealed record ThemeImportProgress(string Stage, int CompletedEntries = 0, int TotalEntries = 0);
+
 public interface IThemeInstaller
 {
     /// <summary>从 ZIP 安全导入主题；任何不安全条目都会导致整包拒绝。</summary>
-    Task<ThemeImportResult> ImportFromZipAsync(string zipPath, CancellationToken cancellationToken = default);
+    Task<ThemeImportResult> ImportFromZipAsync(
+        string zipPath,
+        CancellationToken cancellationToken = default,
+        IProgress<ThemeImportProgress>? progress = null);
 }
 
 public sealed record ThemeRemovalResult(

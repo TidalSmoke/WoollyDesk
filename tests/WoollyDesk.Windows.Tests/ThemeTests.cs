@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Microsoft.Extensions.Logging.Abstractions;
+using WoollyDesk.Domain.Abstractions;
 using WoollyDesk.Domain.Themes;
 using WoollyDesk.Infrastructure.Storage;
 using WoollyDesk.Infrastructure.Themes;
@@ -141,6 +142,34 @@ public sealed class ThemeTests
         Assert.True(File.Exists(iconPath));
 
         Assert.Empty(Directory.EnumerateDirectories(paths.StagingDirectory));
+    }
+
+    [Fact]
+    public async Task Installer_CancelDuringExtraction_CleansStagingAndCanRetry()
+    {
+        using var temp = new TemporaryDirectory("theme-cancel");
+        using var cancellation = new CancellationTokenSource();
+        var zip = BuildThemeZip(temp, "cancel-theme", "1.0.0", includePreview: true);
+        var paths = new AppPaths(Path.Combine(temp.Path, "data"));
+        var installer = new SecureZipThemeInstaller(paths, NullLogger<SecureZipThemeInstaller>.Instance);
+        var progress = new CancelAfterFirstEntry(cancellation);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => installer.ImportFromZipAsync(zip, cancellation.Token, progress));
+        Assert.Empty(Directory.EnumerateDirectories(paths.StagingDirectory));
+        Assert.Empty(Directory.EnumerateDirectories(paths.ThemesDirectory));
+        Assert.True((await installer.ImportFromZipAsync(zip)).Success);
+    }
+
+    private sealed class CancelAfterFirstEntry(CancellationTokenSource cancellation) : IProgress<ThemeImportProgress>
+    {
+        public void Report(ThemeImportProgress value)
+        {
+            if (value.CompletedEntries == 1)
+            {
+                cancellation.Cancel();
+            }
+        }
     }
 
     [Fact]
