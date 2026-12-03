@@ -243,42 +243,50 @@
                     <ItemsControl ItemsSource="{Binding Season.Holidays}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,3">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150" />
-                                        <ColumnDefinition Width="52" />
-                                        <ColumnDefinition Width="18" />
-                                        <ColumnDefinition Width="52" />
-                                        <ColumnDefinition Width="32" />
-                                        <ColumnDefinition Width="52" />
-                                        <ColumnDefinition Width="18" />
-                                        <ColumnDefinition Width="52" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="60" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBox Grid.Column="1" Width="46" Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding StartMonth, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Grid.Column="2" Text="/" FontSize="12" VerticalAlignment="Center"
-                                               HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                                    <TextBox Grid.Column="3" Width="46" Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding StartDay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Grid.Column="4" Text="至" FontSize="10.5" VerticalAlignment="Center"
-                                               HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                                    <TextBox Grid.Column="5" Width="46" Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding EndMonth, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Grid.Column="6" Text="/" FontSize="12" VerticalAlignment="Center"
-                                               HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                                    <TextBox Grid.Column="7" Width="46" Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding EndDay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <ComboBox Grid.Column="8" Margin="12,0,12,0" Style="{StaticResource ComboBoxStyle}"
-                                              ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
-                                    <Button Grid.Column="9" Content="移除"
-                                            Command="{Binding DataContext.Season.RemoveHolidayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}"
-                                            Style="{StaticResource GhostButtonStyle}" />
-                                </Grid>
+                                <StackPanel Margin="0,5">
+                                    <ComboBox Width="150" HorizontalAlignment="Left" Margin="0,0,0,4"
+                                              Style="{StaticResource ComboBoxStyle}" ItemsSource="{Binding CalendarOptions}"
+                                              DisplayMemberPath="Label" SelectedItem="{Binding CalendarOption}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="32" />
+                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="60" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Style="{StaticResource InputTextBoxStyle}"
+                                                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Grid.Column="1" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Width="46" Style="{StaticResource InputTextBoxStyle}"
+                                                 Text="{Binding StartMonth, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.Column="2" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Text="/" FontSize="12" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBox Grid.Column="3" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Width="46" Style="{StaticResource InputTextBoxStyle}"
+                                                 Text="{Binding StartDay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.Column="4" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Text="至" FontSize="10.5" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBox Grid.Column="5" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Width="46" Style="{StaticResource InputTextBoxStyle}"
+                                                 Text="{Binding EndMonth, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.Column="6" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Text="/" FontSize="12" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBox Grid.Column="7" Visibility="{Binding IsFixedDate, Converter={StaticResource BoolToVisibility}}" Width="46" Style="{StaticResource InputTextBoxStyle}"
+                                                 Text="{Binding EndDay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.ColumnSpan="8" Text="{Binding LunarDateLabel}" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Visibility="{Binding IsFixedDate, Converter={StaticResource InverseBoolToVisibility}}" />
+                                        <ComboBox Grid.Column="8" Margin="12,0,12,0" Style="{StaticResource ComboBoxStyle}"
+                                                  ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
+                                        <Button Grid.Column="9" Content="移除"
+                                                Command="{Binding DataContext.Season.RemoveHolidayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource GhostButtonStyle}" />
+                                    </Grid>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
