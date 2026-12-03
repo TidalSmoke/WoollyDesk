@@ -16,6 +16,7 @@ using WoollyDesk.Application.Seasons;
 using WoollyDesk.Application.Updates;
 using WoollyDesk.Domain.Abstractions;
 using WoollyDesk.Domain.Ai;
+using WoollyDesk.Domain.Notes;
 using WoollyDesk.Infrastructure.Ai;
 using WoollyDesk.Domain.Safety;
 using WoollyDesk.Infrastructure.Persistence;
@@ -111,6 +112,9 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IconApplicationService>();
         services.AddSingleton<IFolderMetadataRepository, SqliteFolderMetadataRepository>();
         services.AddSingleton<IAppSettingsRepository, SqliteAppSettingsRepository>();
+        services.AddSingleton<IDesktopNoteStore, FileSystemDesktopNoteStore>();
+        services.AddSingleton(sp => new DesktopWidget("桌面便签", "\uE70B",
+            () => new Views.DesktopNoteWindow(sp.GetRequiredService<IDesktopNoteStore>())));
         services.AddSingleton<DesktopSession>();
         services.AddSingleton<HistoryService>();
         services.AddSingleton(_ => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
