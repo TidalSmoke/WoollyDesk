@@ -17,6 +17,7 @@ using WoollyDesk.Application.Seasons;
 using WoollyDesk.Application.Updates;
 using WoollyDesk.Domain.Abstractions;
 using WoollyDesk.Domain.Ai;
+using WoollyDesk.Domain.Categories;
 using WoollyDesk.Domain.Notes;
 using WoollyDesk.Infrastructure.Ai;
 using WoollyDesk.Infrastructure.Creator;
@@ -66,6 +67,11 @@ public partial class App : System.Windows.Application
 #endif
 
         paths.EnsureCreated();
+
+        // 分类目录必须在任何 ViewModel 构造前载入，保证自定义分类出现在所有页面。
+        var customCategoryStore = new FileSystemCustomCategoryStore(paths);
+        var customCategories = customCategoryStore.LoadAsync().GetAwaiter().GetResult();
+        CategoryCatalog.SetCustomCategories(customCategories);
 
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
@@ -117,7 +123,10 @@ public partial class App : System.Windows.Application
         services.AddSingleton<ICreatorImageService, CreatorImageService>();
         services.AddSingleton<ICreatorDraftStore, FileSystemCreatorDraftStore>();
         services.AddSingleton<ICreatorThemePackager, CreatorThemePackager>();
+        services.AddSingleton<IPersonalIconLibraryStore, FileSystemPersonalIconLibraryStore>();
+        services.AddSingleton<ICustomCategoryStore>(customCategoryStore);
         services.AddSingleton<CreatorStudioService>();
+        services.AddSingleton<PersonalIconLibraryService>();
         services.AddSingleton<TransactionRecoveryService>();
         services.AddSingleton<IconApplicationService>();
         services.AddSingleton<IFolderMetadataRepository, SqliteFolderMetadataRepository>();

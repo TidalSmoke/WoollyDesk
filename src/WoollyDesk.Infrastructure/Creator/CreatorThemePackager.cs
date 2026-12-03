@@ -76,6 +76,7 @@ public sealed class CreatorThemePackager : ICreatorThemePackager
             };
 
             var iconPaths = new List<string>();
+            var hasCustomCategory = false;
             foreach (var (key, asset) in draft.Categories)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -85,7 +86,13 @@ public sealed class CreatorThemePackager : ICreatorThemePackager
                     continue;
                 }
 
+                var definition = CategoryCatalog.Find(category);
                 var canonical = CategoryCatalog.ToKey(category);
+                if (definition is { IsBuiltIn: false })
+                {
+                    hasCustomCategory = true;
+                }
+
                 var sourcePng = ResolveDraftPath(draftRoot, asset.ProcessedPngRelativePath);
                 var sourceIco = ResolveDraftPath(draftRoot, asset.IcoRelativePath);
 
@@ -111,12 +118,19 @@ public sealed class CreatorThemePackager : ICreatorThemePackager
                 File.Copy(sourcePng, Path.Combine(root, "png", pngName), overwrite: true);
                 File.Copy(sourceIco, Path.Combine(root, "ico", icoName), overwrite: true);
                 manifest.Categories[canonical] = $"ico/{icoName}";
+                manifest.CategoryNames[canonical] = definition?.DisplayName ?? canonical;
                 iconPaths.Add(Path.Combine(root, "ico", icoName));
             }
 
             if (manifest.Categories.Count == 0)
             {
                 return new CreatorPackageResult(false, null, "没有可导出的标准分类。", warnings);
+            }
+
+            if (hasCustomCategory)
+            {
+                // Schema 1.1 增加 category_names；旧读取器会忽略该字段。
+                manifest.SchemaVersion = "1.1";
             }
 
             var lightPreview = Path.Combine(root, "previews", "light.png");

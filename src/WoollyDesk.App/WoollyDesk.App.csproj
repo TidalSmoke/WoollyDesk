@@ -7,7 +7,7 @@
     <AssemblyName>WoollyDesk.App</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <AssemblyTitle>绒绒桌面 WoollyDesk</AssemblyTitle>
     <Product>WoollyDesk</Product>

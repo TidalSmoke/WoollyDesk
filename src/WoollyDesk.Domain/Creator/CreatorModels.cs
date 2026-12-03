@@ -80,6 +80,14 @@ public sealed record CreatorDraftAsset(
     public ImageNormalizationOptions Normalization { get; init; } = ImageNormalizationOptions.Default;
 
     public EdgeCleanupOptions EdgeCleanup { get; init; } = EdgeCleanupOptions.Default;
+
+    /// <summary>
+    /// 手动画笔的不可变底图（标准化结果副本）。为空表示尚未启用手绘画笔。
+    /// </summary>
+    public string? BrushBaseRelativePath { get; init; }
+
+    /// <summary>手动画笔蒙版：0 表示完全擦除，255 表示保留；只位于草稿目录。</summary>
+    public string? BrushMaskRelativePath { get; init; }
 }
 
 public sealed class CreatorDraft
@@ -152,3 +160,31 @@ public sealed record CreatorAssetResult(
     CreatorDraftAsset? Asset);
 
 public sealed record CategoryRecommendation(CategoryId? Category, string Reason);
+
+/// <summary>手绘画笔会话：底图保持不可变，蒙版可反复修改。</summary>
+public sealed record BrushSessionResult(
+    bool Success,
+    string? Error,
+    string? BasePngPath,
+    string? MaskPngPath,
+    byte[]? Mask,
+    int Width,
+    int Height);
+
+/// <summary>个人图标库条目；资源为应用私有目录中的独立副本，不引用草稿或主题。</summary>
+public sealed record PersonalIconEntry(
+    string IconId,
+    string Name,
+    string CategoryKey,
+    string PngRelativePath,
+    string IcoRelativePath,
+    string SourceFileName,
+    DateTimeOffset CreatedUtc)
+{
+    public override string ToString() => Name;
+}
+
+public sealed record PersonalIconResult(
+    bool Success,
+    string? Error,
+    PersonalIconEntry? Entry);

@@ -1,6 +1,7 @@
 <UserControl x:Class="WoollyDesk.App.Views.CreatorStudioView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:WoollyDesk.App.Controls"
              AllowDrop="True"
              DragOver="OnDragOver"
              Drop="OnDrop">
@@ -90,6 +91,62 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <TextBlock Text="个人图标库" Style="{StaticResource FieldLabelStyle}" Margin="2,18,0,6" />
+                        <TextBlock Text="{Binding LibraryCountText}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="2,0,0,4" />
+                        <ComboBox ItemsSource="{Binding LibraryIcons}"
+                                  SelectedItem="{Binding SelectedLibraryIcon}"
+                                  DisplayMemberPath="Name"
+                                  Style="{StaticResource ComboBoxStyle}"
+                                  AutomationProperties.AutomationId="CreatorLibraryCombo" />
+                        <Border Height="72" Margin="0,6,0,0" Background="#F3F0EA" CornerRadius="10">
+                            <Image Source="{Binding LibraryPreview}" Stretch="Uniform" Margin="8" />
+                        </Border>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Content="收藏当前" Command="{Binding SaveToLibraryCommand}"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    IsEnabled="{Binding HasAsset}" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="CreatorLibrarySave" />
+                            <Button Grid.Column="1" Content="用所选" Command="{Binding UseLibraryIconCommand}"
+                                    Style="{StaticResource GhostButtonStyle}" Margin="4,0,0,0"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="CreatorLibraryUse" />
+                        </Grid>
+                        <Button Content="移除所选收藏" Command="{Binding RemoveLibraryIconCommand}"
+                                Style="{StaticResource GhostButtonStyle}" Margin="0,2,0,0"
+                                HorizontalAlignment="Left" FontSize="10"
+                                AutomationProperties.AutomationId="CreatorLibraryRemove" />
+
+                        <TextBlock Text="自定义分类" Style="{StaticResource FieldLabelStyle}" Margin="2,18,0,6" />
+                        <ComboBox ItemsSource="{Binding CustomCategories}"
+                                  SelectedItem="{Binding SelectedCustomCategory}"
+                                  DisplayMemberPath="DisplayName"
+                                  Style="{StaticResource ComboBoxStyle}"
+                                  AutomationProperties.AutomationId="CreatorCustomCategoryCombo" />
+                        <Button Content="移除所选自定义分类" Command="{Binding RemoveCustomCategoryCommand}"
+                                Style="{StaticResource GhostButtonStyle}" Margin="0,4,0,0"
+                                HorizontalAlignment="Left" FontSize="10"
+                                AutomationProperties.AutomationId="CreatorCustomCategoryRemove" />
+                        <TextBlock Text="新分类名称" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputTextBoxStyle}"
+                                 AutomationProperties.AutomationId="CreatorCustomCategoryName" />
+                        <TextBlock Text="分类 key（小写英文，可留空）" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Text="{Binding NewCategoryKey, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputTextBoxStyle}"
+                                 AutomationProperties.AutomationId="CreatorCustomCategoryKey" />
+                        <TextBlock Text="关键词（逗号分隔）" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Text="{Binding NewCategoryKeywords, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputTextBoxStyle}"
+                                 AutomationProperties.AutomationId="CreatorCustomCategoryKeywords" />
+                        <Button Content="添加自定义分类" Command="{Binding AddCustomCategoryCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}" Margin="0,6,0,0"
+                                HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="CreatorCustomCategoryAdd" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -185,6 +242,53 @@
                                        VerticalAlignment="Center" />
                             <ComboBox ItemsSource="{Binding PreviewSizes}" SelectedItem="{Binding PreviewSize}"
                                       Style="{StaticResource ComboBoxStyle}" Width="110" Margin="10,0,0,0" />
+                        </StackPanel>
+
+                        <TextBlock Text="手绘画笔（只改草稿）" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{StaticResource InkBrush}" Margin="0,14,0,2" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="启用手绘画笔" Command="{Binding EnterBrushCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="{Binding HasAsset}"
+                                    AutomationProperties.AutomationId="CreatorBrushButton" />
+                            <Button Content="关闭" Command="{Binding ExitBrushCommand}"
+                                    Style="{StaticResource GhostButtonStyle}" Margin="6,0,0,0"
+                                    IsEnabled="{Binding IsBrushActive}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding BrushHint}" FontSize="9.5" Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <StackPanel Visibility="{Binding IsBrushActive, Converter={StaticResource BoolToVisibility}}">
+                            <Border Height="272" Margin="0,6,0,0" Background="#F8F6F2" CornerRadius="10" ClipToBounds="True">
+                                <controls:BrushMaskPad x:Name="BrushPad"
+                                                       MinHeight="260"
+                                                       AutomationProperties.AutomationId="CreatorBrushPad"
+                                                       BaseImage="{Binding BrushBaseImage}"
+                                                       IsEraseMode="{Binding IsEraseBrush}"
+                                                       BrushSize="{Binding BrushSize}"
+                                                       BrushSoftness="{Binding BrushSoftness}"
+                                                       MaskChanged="OnBrushMaskChanged" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <RadioButton Content="擦除" GroupName="BrushMode"
+                                             IsChecked="{Binding IsEraseBrush}" VerticalAlignment="Center" />
+                                <RadioButton Content="恢复" GroupName="BrushMode" Margin="12,0,0,0"
+                                             IsChecked="{Binding IsEraseBrush, Converter={StaticResource InverseBool}}"
+                                             VerticalAlignment="Center" />
+                                <TextBlock Text="笔刷大小" FontSize="9.5" Foreground="{StaticResource MutedBrush}"
+                                           VerticalAlignment="Center" Margin="14,0,6,0" />
+                                <Slider Width="82" Minimum="8" Maximum="300" Value="{Binding BrushSize}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                <TextBlock Text="边缘柔和" FontSize="9.5" Foreground="{StaticResource MutedBrush}"
+                                           VerticalAlignment="Center" Width="56" />
+                                <Slider Width="150" Minimum="0" Maximum="100" Value="{Binding BrushSoftness}" />
+                                <TextBlock Text="{Binding BrushSoftness, StringFormat='{}{0:0}%'}" FontSize="9.5"
+                                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                            <Button Content="应用画笔到草稿" Command="{Binding ApplyBrushCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,6,0,0"
+                                    HorizontalAlignment="Left"
+                                    AutomationProperties.AutomationId="CreatorBrushApply" />
                         </StackPanel>
 
                         <TextBlock Text="处理参数（非破坏性）" FontSize="11" FontWeight="SemiBold"

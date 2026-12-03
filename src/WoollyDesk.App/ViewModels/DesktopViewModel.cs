@@ -63,6 +63,7 @@ public partial class DesktopViewModel : PageViewModel
 
     public override async Task ActivateAsync()
     {
+        OnPropertyChanged(nameof(Categories));
         LoadThemes();
 
         if (!_session.HasScanned)

@@ -18,6 +18,9 @@ public sealed class AppPaths
 
     public string DatabasePath => Path.Combine(DataDirectory, "woollydesk.db");
 
+    /// <summary>用户自定义分类配置；只影响分类名称与主题 key，不是图标资源。</summary>
+    public string CustomCategoriesPath => Path.Combine(DataDirectory, "custom-categories.json");
+
     /// <summary>原始状态快照（含原始 desktop.ini 字节），独立于数据库。</summary>
     public string SnapshotDirectory => Path.Combine(Root, "Snapshots");
 
@@ -32,6 +35,12 @@ public sealed class AppPaths
 
     /// <summary>创作工坊草稿；与正式主题资源隔离，不得被桌面引用。</summary>
     public string CreatorDraftsDirectory => Path.Combine(Root, "CreatorDrafts");
+
+    /// <summary>个人图标库；独立于草稿和正式主题，可跨草稿复用。</summary>
+    public string IconLibraryDirectory => Path.Combine(Root, "IconLibrary");
+
+    /// <summary>已从图标库移除的条目归档；不直接删除资源。</summary>
+    public string RemovedIconLibraryDirectory => Path.Combine(Root, "RemovedIconLibrary");
 
     public string LogDirectory => Path.Combine(Root, "Logs");
 
@@ -49,6 +58,8 @@ public sealed class AppPaths
         Directory.CreateDirectory(ThemesDirectory);
         Directory.CreateDirectory(StagingDirectory);
         Directory.CreateDirectory(CreatorDraftsDirectory);
+        Directory.CreateDirectory(IconLibraryDirectory);
+        Directory.CreateDirectory(RemovedIconLibraryDirectory);
         Directory.CreateDirectory(LogDirectory);
     }
 }

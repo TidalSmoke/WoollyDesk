@@ -90,6 +90,59 @@ public sealed class CreatorImageService : ICreatorImageService
             },
             cancellationToken);
 
+    public Task CreateOpaqueMaskAsync(
+        string destinationPng,
+        int width,
+        int height,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                CreatorMaskCodec.SaveOpaque(destinationPng, width, height);
+            },
+            cancellationToken);
+
+    public Task<byte[]> ReadMaskAsync(
+        string maskPng,
+        int width,
+        int height,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return CreatorMaskCodec.Load(maskPng, width, height);
+            },
+            cancellationToken);
+
+    public Task SaveMaskAsync(
+        byte[] mask,
+        int width,
+        int height,
+        string destinationPng,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                CreatorMaskCodec.Save(mask, width, height, destinationPng);
+            },
+            cancellationToken);
+
+    public Task ApplyMaskAsync(
+        string basePng,
+        string maskPng,
+        string destinationPng,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                CreatorMaskCodec.Apply(basePng, maskPng, destinationPng);
+            },
+            cancellationToken);
+
     private static void ValidateSource(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))

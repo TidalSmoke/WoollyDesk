@@ -1,10 +1,10 @@
 #define MyAppName "绒绒桌面 WoollyDesk"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.9.0"
+  #define MyAppVersion "0.10.0"
 #endif
 
 #ifndef SourceDir
-  #define SourceDir "..\dist\WoollyDesk-0.9.0-win-x64-portable"
+  #define SourceDir "..\dist\WoollyDesk-0.10.0-win-x64-portable"
 #endif
 
 #define MyAppPublisher "WoollyDesk Project"

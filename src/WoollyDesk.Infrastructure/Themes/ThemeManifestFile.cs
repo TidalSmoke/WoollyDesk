@@ -79,33 +79,42 @@ public static class ThemeValidator
         {
             if (!CategoryCatalog.TryParse(key, out var category))
             {
-                errors.Add($"未知分类：{key}。");
-                continue;
+                // Schema 1.1 允许携带本机尚未定义的自定义分类；名称随清单提供。
+                if (!CategoryCatalog.IsValidCustomKey(key) ||
+                    !manifest.CategoryNames.ContainsKey(key))
+                {
+                    errors.Add($"未知分类：{key}。");
+                    continue;
+                }
             }
+
+            var displayKey = CategoryCatalog.TryParse(key, out var parsed)
+                ? CategoryCatalog.ToKey(parsed)
+                : key.Trim().ToLowerInvariant();
 
             if (!PathSafety.IsSafeZipEntryName(relativePath))
             {
-                errors.Add($"分类 {CategoryCatalog.ToKey(category)} 的图标路径不安全。");
+                errors.Add($"分类 {displayKey} 的图标路径不安全。");
                 continue;
             }
 
             var fullPath = Path.GetFullPath(Path.Combine(themeRoot, relativePath.Replace('/', Path.DirectorySeparatorChar)));
             if (!PathSafety.IsPathWithin(fullPath, themeRoot))
             {
-                errors.Add($"分类 {CategoryCatalog.ToKey(category)} 的图标路径越界。");
+                errors.Add($"分类 {displayKey} 的图标路径越界。");
                 continue;
             }
 
             if (!File.Exists(fullPath))
             {
-                errors.Add($"分类 {CategoryCatalog.ToKey(category)} 的图标文件缺失。");
+                errors.Add($"分类 {displayKey} 的图标文件缺失。");
                 continue;
             }
 
             var ico = IcoValidator.Inspect(fullPath);
             if (!ico.IsValid)
             {
-                errors.Add($"分类 {CategoryCatalog.ToKey(category)} 的图标无效：{ico.Error}");
+                errors.Add($"分类 {displayKey} 的图标无效：{ico.Error}");
             }
         }
 

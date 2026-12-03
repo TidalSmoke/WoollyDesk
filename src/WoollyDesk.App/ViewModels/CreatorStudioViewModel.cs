@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using WoollyDesk.App.Services;
 using WoollyDesk.Application.Creator;
 using WoollyDesk.Application.Desktop;
+using WoollyDesk.Domain.Abstractions;
 using WoollyDesk.Domain.Categories;
 using WoollyDesk.Domain.Creator;
 using WoollyDesk.Domain.Folders;
@@ -25,6 +26,8 @@ public partial class CreatorStudioViewModel : PageViewModel
     ];
 
     private readonly CreatorStudioService _studio;
+    private readonly PersonalIconLibraryService _library;
+    private readonly ICustomCategoryStore _customCategories;
     private readonly IconPreviewService _icons;
     private readonly IDialogService _dialogs;
     private readonly DesktopSession _session;
@@ -115,13 +118,57 @@ public partial class CreatorStudioViewModel : PageViewModel
     [ObservableProperty]
     private InstalledTheme? _selectedInstalledTheme;
 
+    [ObservableProperty]
+    private bool _isBrushActive;
+
+    [ObservableProperty]
+    private ImageSource? _brushBaseImage;
+
+    [ObservableProperty]
+    private double _brushSize = 64;
+
+    [ObservableProperty]
+    private double _brushSoftness = 60;
+
+    [ObservableProperty]
+    private bool _isEraseBrush = true;
+
+    [ObservableProperty]
+    private string _brushHint = "选择分类并导入素材后，可启用手动画笔。";
+
+    [ObservableProperty]
+    private PersonalIconEntry? _selectedLibraryIcon;
+
+    [ObservableProperty]
+    private ImageSource? _libraryPreview;
+
+    [ObservableProperty]
+    private string _newCategoryName = string.Empty;
+
+    [ObservableProperty]
+    private string _newCategoryKey = string.Empty;
+
+    [ObservableProperty]
+    private string _newCategoryKeywords = string.Empty;
+
+    [ObservableProperty]
+    private CategoryDefinition? _selectedCustomCategory;
+
+    public byte[]? BrushMaskBytes { get; set; }
+
+    public byte[]? PendingBrushMask { get; set; }
+
     public CreatorStudioViewModel(
         CreatorStudioService studio,
+        PersonalIconLibraryService library,
+        ICustomCategoryStore customCategories,
         IconPreviewService icons,
         IDialogService dialogs,
         DesktopSession session)
     {
         _studio = studio;
+        _library = library;
+        _customCategories = customCategories;
         _icons = icons;
         _dialogs = dialogs;
         _session = session;
@@ -139,13 +186,7 @@ public partial class CreatorStudioViewModel : PageViewModel
             }
         };
 
-        var index = 1;
-        foreach (var category in CategoryCatalog.All)
-        {
-            Slots.Add(new CreatorSlotViewModel(category.Id, index.ToString("00", CultureInfo.InvariantCulture), icons));
-            index++;
-        }
-
+        RebuildSlots();
         SelectedSlot = Slots[0];
     }
 
@@ -163,7 +204,15 @@ public partial class CreatorStudioViewModel : PageViewModel
 
     public ObservableCollection<InstalledTheme> InstalledThemes { get; } = [];
 
+    public ObservableCollection<PersonalIconEntry> LibraryIcons { get; } = [];
+
+    public ObservableCollection<CategoryDefinition> CustomCategories { get; } = [];
+
     public IReadOnlyList<int> PreviewSizes { get; } = [16, 32, 48, 64, 128, 256];
+
+    public bool IsRestoreBrush => !IsEraseBrush;
+
+    public string BrushModeText => IsEraseBrush ? "擦除" : "恢复";
 
     public bool CanExport => Draft?.HasAnyCategory == true;
 
@@ -195,6 +244,8 @@ public partial class CreatorStudioViewModel : PageViewModel
 
         await RefreshDraftsAsync();
         RefreshInstalledThemes();
+        RefreshCustomCategories();
+        await RefreshLibraryAsync();
         RefreshSlots();
     }
 
@@ -279,6 +330,7 @@ public partial class CreatorStudioViewModel : PageViewModel
             }
 
             CommitHistory();
+            ExitBrush();
             RefreshSlots();
             LoadEditOptions(result.Asset);
             StatusText = "素材已重新处理，原始文件未被修改。";
@@ -294,6 +346,271 @@ public partial class CreatorStudioViewModel : PageViewModel
         EdgeStrengthText = "25";
         return ApplyEditAsync();
     }
+
+    [RelayCommand]
+    private Task EnterBrushAsync() =>
+        RunAsync("正在准备手绘画笔…", async () =>
+        {
+            if (Draft is null || SelectedSlot?.Asset is null)
+            {
+                _dialogs.ShowInfo("手绘画笔", "请先选择一个已有素材的分类。");
+                return;
+            }
+
+            var result = await _studio.BeginBrushAsync(Draft, SelectedSlot.Category);
+            if (!result.Success || result.BasePngPath is null || result.Mask is null)
+            {
+                _dialogs.ShowError("手绘画笔", result.Error ?? "无法初始化画笔。");
+                return;
+            }
+
+            BrushBaseImage = _icons.Load(result.BasePngPath, 512);
+            BrushMaskBytes = result.Mask;
+            PendingBrushMask = result.Mask;
+            IsBrushActive = true;
+            BrushHint = "在画布上拖动：擦除模式移出像素，恢复模式从底图取回。只修改草稿。";
+            StatusText = "手绘画笔已就绪，松开鼠标后可应用画笔。";
+        });
+
+    [RelayCommand]
+    private Task ApplyBrushAsync() =>
+        RunAsync("正在应用手绘画笔…", async () =>
+        {
+            if (Draft is null || SelectedSlot?.Asset is null)
+            {
+                _dialogs.ShowInfo("手绘画笔", "请先选择一个已有素材的分类。");
+                return;
+            }
+
+            if (!IsBrushActive || PendingBrushMask is null)
+            {
+                _dialogs.ShowInfo("手绘画笔", "请先点击「启用手绘画笔」并在画布上涂抹。");
+                return;
+            }
+
+            BeginHistory();
+            var result = await _studio.ApplyBrushAsync(
+                Draft,
+                SelectedSlot.Category,
+                PendingBrushMask,
+                CreatorStudioService.BrushCanvasSize,
+                CreatorStudioService.BrushCanvasSize);
+            if (!result.Success || result.Asset is null)
+            {
+                CancelHistory();
+                _dialogs.ShowError("应用画笔失败", result.Error ?? "无法应用画笔。");
+                return;
+            }
+
+            CommitHistory();
+            BrushMaskBytes = PendingBrushMask;
+            RefreshSlots();
+            BrushHint = "画笔已应用。可继续涂抹并再次应用，或使用撤销恢复上一版。";
+            StatusText = "画笔结果已生成，原始素材未被修改。";
+        });
+
+    [RelayCommand]
+    private void ExitBrush()
+    {
+        IsBrushActive = false;
+        BrushBaseImage = null;
+        BrushMaskBytes = null;
+        PendingBrushMask = null;
+        BrushHint = "手绘画笔已关闭。";
+        RefreshSelectedPreview();
+    }
+
+    [RelayCommand]
+    private Task SaveToLibraryAsync() =>
+        RunAsync("正在收藏到个人图标库…", async () =>
+        {
+            if (Draft is null || SelectedSlot?.Asset is null)
+            {
+                _dialogs.ShowInfo("个人图标库", "请先选择一个已有素材的分类。");
+                return;
+            }
+
+            var suggested = $"{Draft.Name} · {SelectedSlot.DisplayName}";
+            if (suggested.Length > 40)
+            {
+                suggested = suggested[..40];
+            }
+
+            var result = await _library.SaveCurrentAsync(Draft, SelectedSlot.Category, suggested);
+            if (!result.Success)
+            {
+                _dialogs.ShowError("收藏图标", result.Error ?? "收藏失败。");
+                return;
+            }
+
+            await RefreshLibraryAsync();
+            SelectedLibraryIcon = LibraryIcons.FirstOrDefault(
+                entry => string.Equals(entry.IconId, result.Entry?.IconId, StringComparison.OrdinalIgnoreCase));
+            StatusText = "已收藏到个人图标库。";
+        });
+
+    [RelayCommand]
+    private Task UseLibraryIconAsync() =>
+        RunAsync("正在从图标库导入…", async () =>
+        {
+            if (Draft is null || SelectedSlot is null)
+            {
+                _dialogs.ShowInfo("个人图标库", "请先选择一个分类槽位。");
+                return;
+            }
+
+            if (SelectedLibraryIcon is null)
+            {
+                _dialogs.ShowInfo("个人图标库", "请选择一个图标库条目。");
+                return;
+            }
+
+            var key = CategoryCatalog.ToKey(SelectedSlot.Category);
+            if (Draft.Categories.ContainsKey(key) &&
+                !_dialogs.Confirm(
+                    "替换分类素材",
+                    $"「{SelectedSlot.DisplayName}」已有素材，是否用图标库条目替换？原始素材不会被删除。"))
+            {
+                return;
+            }
+
+            BeginHistory();
+            var result = await _library.ImportAsync(Draft, SelectedSlot.Category, SelectedLibraryIcon);
+            if (!result.Success)
+            {
+                CancelHistory();
+                _dialogs.ShowError("导入图标库", result.Error ?? "导入失败。");
+                return;
+            }
+
+            CommitHistory();
+            RefreshSlots();
+            StatusText = $"已从图标库导入「{SelectedLibraryIcon.Name}」。";
+        });
+
+    [RelayCommand]
+    private Task RemoveLibraryIconAsync() =>
+        RunAsync("正在移除图标库条目…", async () =>
+        {
+            if (SelectedLibraryIcon is null)
+            {
+                _dialogs.ShowInfo("个人图标库", "请选择一个图标库条目。");
+                return;
+            }
+
+            if (!_dialogs.Confirm(
+                    "移除图标库条目",
+                    $"将从个人图标库移除「{SelectedLibraryIcon.Name}」。\n" +
+                    "资源会移动到应用归档目录，不删除草稿、主题或原始图片。是否继续？"))
+            {
+                return;
+            }
+
+            var result = await _library.RemoveAsync(SelectedLibraryIcon);
+            if (!result.Success)
+            {
+                _dialogs.ShowError("移除图标库", result.Error ?? "移除失败。");
+                return;
+            }
+
+            await RefreshLibraryAsync();
+            StatusText = "图标库条目已移入应用归档。";
+        });
+
+    [RelayCommand]
+    private Task AddCustomCategoryAsync() =>
+        RunAsync("正在添加自定义分类…", async () =>
+        {
+            var name = NewCategoryName.Trim();
+            if (name.Length == 0 || name.Length > 40)
+            {
+                _dialogs.ShowError("自定义分类", "分类名称必须为 1–40 个字符。");
+                return;
+            }
+
+            if (CategoryCatalog.CustomCount >= CategoryCatalog.MaxCustomCount)
+            {
+                _dialogs.ShowError("自定义分类", $"最多支持 {CategoryCatalog.MaxCustomCount} 个自定义分类。");
+                return;
+            }
+
+            var key = NewCategoryKey.Trim().ToLowerInvariant();
+            if (key.Length == 0)
+            {
+                key = "custom-" + Guid.NewGuid().ToString("N")[..8];
+            }
+
+            if (!CategoryCatalog.IsValidCustomKey(key))
+            {
+                _dialogs.ShowError("自定义分类", "分类 key 只能使用小写字母、数字、点、下划线和连字符，最多 32 位。");
+                return;
+            }
+
+            if (CategoryCatalog.All.Any(definition =>
+                    string.Equals(definition.Key, key, StringComparison.OrdinalIgnoreCase)))
+            {
+                _dialogs.ShowError("自定义分类", "该分类 key 已被内置或自定义分类使用。");
+                return;
+            }
+
+            var keywords = NewCategoryKeywords
+                .Split([',', '，', '、'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(32)
+                .ToList();
+
+            var definitions = CategoryCatalog.All
+                .Where(static definition => !definition.IsBuiltIn)
+                .Select(static definition => new CustomCategoryDefinition(
+                    definition.Key,
+                    definition.DisplayName,
+                    definition.Keywords))
+                .Append(new CustomCategoryDefinition(key, name, keywords))
+                .ToList();
+
+            await SaveCustomCategoriesAsync(definitions);
+            RebuildSlots();
+            StatusText = $"已添加自定义分类「{name}」。";
+        });
+
+    [RelayCommand]
+    private Task RemoveCustomCategoryAsync() =>
+        RunAsync("正在移除自定义分类…", async () =>
+        {
+            var selected = SelectedCustomCategory;
+            if (selected is null || selected.IsBuiltIn)
+            {
+                _dialogs.ShowInfo("自定义分类", "请选择要移除的自定义分类。");
+                return;
+            }
+
+            if (Draft?.Categories.ContainsKey(selected.Key) == true)
+            {
+                _dialogs.ShowError("自定义分类", "当前草稿仍包含该分类素材，请先移除对应素材。");
+                return;
+            }
+
+            if (!_dialogs.Confirm(
+                    "移除自定义分类",
+                    $"将移除分类「{selected.DisplayName}」。\n" +
+                    "已有桌面分类映射不会被删除，但会显示为待匹配；已安装主题文件不会被修改。是否继续？"))
+            {
+                return;
+            }
+
+            var definitions = CategoryCatalog.All
+                .Where(definition => !definition.IsBuiltIn &&
+                                     !string.Equals(definition.Key, selected.Key, StringComparison.OrdinalIgnoreCase))
+                .Select(static definition => new CustomCategoryDefinition(
+                    definition.Key,
+                    definition.DisplayName,
+                    definition.Keywords))
+                .ToList();
+
+            await SaveCustomCategoriesAsync(definitions);
+            RebuildSlots();
+            StatusText = $"已移除自定义分类「{selected.DisplayName}」。";
+        });
 
     [RelayCommand]
     private Task EditInstalledThemeAsync() =>
@@ -502,11 +819,20 @@ public partial class CreatorStudioViewModel : PageViewModel
     partial void OnDraftChanged(CreatorDraft? value)
     {
         _autosave.Stop();
+        IsBrushActive = false;
+        BrushBaseImage = null;
+        BrushMaskBytes = null;
+        PendingBrushMask = null;
         HasDraft = value is not null;
     }
 
     partial void OnSelectedSlotChanged(CreatorSlotViewModel? value)
     {
+        if (IsBrushActive)
+        {
+            ExitBrush();
+        }
+
         LoadEditOptions(value?.Asset);
         RefreshSelectedPreview();
     }
@@ -514,6 +840,30 @@ public partial class CreatorStudioViewModel : PageViewModel
     partial void OnPreviewSizeChanged(int value)
     {
         RefreshSelectedPreview();
+    }
+
+    partial void OnSelectedLibraryIconChanged(PersonalIconEntry? value)
+    {
+        if (value is null)
+        {
+            LibraryPreview = null;
+            return;
+        }
+
+        try
+        {
+            LibraryPreview = _icons.Load(_library.GetPngPath(value), 64);
+        }
+        catch (Exception)
+        {
+            LibraryPreview = null;
+        }
+    }
+
+    partial void OnIsEraseBrushChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsRestoreBrush));
+        OnPropertyChanged(nameof(BrushModeText));
     }
 
     public async Task ImportDroppedAsync(IReadOnlyList<string> paths)
@@ -754,6 +1104,10 @@ public partial class CreatorStudioViewModel : PageViewModel
 
         destination.Push(Draft.Clone());
         Draft = source.Pop().Clone();
+        IsBrushActive = false;
+        BrushBaseImage = null;
+        BrushMaskBytes = null;
+        PendingBrushMask = null;
         LoadMetadata(Draft);
         RefreshSlots();
         await _studio.SaveDraftAsync(Draft);
@@ -940,6 +1294,65 @@ public partial class CreatorStudioViewModel : PageViewModel
         {
             RecentDrafts.Add(draft);
         }
+    }
+
+    private async Task RefreshLibraryAsync()
+    {
+        var selectedId = SelectedLibraryIcon?.IconId;
+        var icons = await _library.ListAsync();
+        LibraryIcons.Clear();
+        foreach (var icon in icons)
+        {
+            LibraryIcons.Add(icon);
+        }
+
+        SelectedLibraryIcon = LibraryIcons.FirstOrDefault(
+                                   icon => string.Equals(icon.IconId, selectedId, StringComparison.OrdinalIgnoreCase))
+                               ?? LibraryIcons.FirstOrDefault();
+        OnPropertyChanged(nameof(LibraryCountText));
+    }
+
+    public string LibraryCountText => $"{LibraryIcons.Count} 个收藏";
+
+    private void RefreshCustomCategories()
+    {
+        var selectedKey = SelectedCustomCategory?.Key;
+        CustomCategories.Clear();
+        foreach (var definition in CategoryCatalog.All.Where(static definition => !definition.IsBuiltIn))
+        {
+            CustomCategories.Add(definition);
+        }
+
+        SelectedCustomCategory = CustomCategories.FirstOrDefault(
+                                     definition => string.Equals(definition.Key, selectedKey, StringComparison.OrdinalIgnoreCase))
+                                 ?? CustomCategories.FirstOrDefault();
+    }
+
+    private async Task SaveCustomCategoriesAsync(IReadOnlyList<CustomCategoryDefinition> definitions)
+    {
+        await _customCategories.SaveAsync(definitions);
+        CategoryCatalog.SetCustomCategories(definitions);
+        RefreshCustomCategories();
+    }
+
+    private void RebuildSlots()
+    {
+        var selectedKey = SelectedSlot?.Key;
+        Slots.Clear();
+        var index = 1;
+        foreach (var category in CategoryCatalog.All)
+        {
+            Slots.Add(new CreatorSlotViewModel(
+                category.Id,
+                index.ToString("00", CultureInfo.InvariantCulture),
+                _icons));
+            index++;
+        }
+
+        SelectedSlot = Slots.FirstOrDefault(slot =>
+                           string.Equals(slot.Key, selectedKey, StringComparison.OrdinalIgnoreCase))
+                       ?? Slots.FirstOrDefault();
+        RefreshSlots();
     }
 
     private static List<string> SplitTags(string value) =>

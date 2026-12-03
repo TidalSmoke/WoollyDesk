@@ -1,37 +1,39 @@
-namespace WoollyDesk.Domain.Categories;
+using System.Text.RegularExpressions;
 
-/// <summary>
-/// 统一分类 ID。主题、AI、规则引擎与界面均只使用这些稳定 ID，
-/// 具体图标资产由主题映射解耦。
-/// </summary>
-public enum CategoryId
-{
-    Study,
-    Project,
-    Games,
-    Tools,
-    Documents,
-    Art,
-    Music,
-    Video,
-    Collection,
-    Temporary,
-}
+namespace WoollyDesk.Domain.Categories;
 
 public sealed record CategoryDefinition(
     CategoryId Id,
     string Key,
     string DisplayName,
     IReadOnlyList<string> Aliases,
+    IReadOnlyList<string> Keywords,
+    bool IsBuiltIn = true)
+{
+    public override string ToString() => DisplayName;
+}
+
+/// <summary>用户自定义分类的持久化模型；key 小写且不可与内置分类重名。</summary>
+public sealed record CustomCategoryDefinition(
+    string Key,
+    string DisplayName,
     IReadOnlyList<string> Keywords);
 
 /// <summary>
 /// 分类目录：稳定 key、中文显示名、兼容别名（含资源包清单中的写法）。
+/// 自定义分类在启动时从应用私有 JSON 载入，与内置分类使用同一套解析规则。
 /// </summary>
 public static class CategoryCatalog
 {
     public const string IconFilePrefix = "folder_";
-    public const int Count = 10;
+    public const int BuiltInCount = 10;
+    public const int MaxCustomCount = 32;
+
+    private static readonly Regex CustomKeyPattern = new(
+        "^[a-z0-9][a-z0-9._-]{0,31}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly object Gate = new();
 
     private static readonly CategoryDefinition[] Definitions =
     [
@@ -67,12 +69,111 @@ public static class CategoryCatalog
             ["临时", "待整理", "暂存", "新建文件夹", "temp", "tmp", "temporary", "misc"]),
     ];
 
-    public static IReadOnlyList<CategoryDefinition> All => Definitions;
+    private static CategoryDefinition[] _custom = [];
 
-    public static CategoryDefinition? Find(CategoryId id) => Definitions.FirstOrDefault(d => d.Id == id);
+    public static IReadOnlyList<CategoryDefinition> All
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return _custom.Length == 0
+                    ? Definitions
+                    : [.. Definitions, .. _custom];
+            }
+        }
+    }
 
-    public static string ToKey(CategoryId id) => Find(id)?.Key
-        ?? throw new ArgumentOutOfRangeException(nameof(id), id, "未知分类");
+    public static int Count => All.Count;
+
+    public static int CustomCount
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return _custom.Length;
+            }
+        }
+    }
+
+    /// <summary>替换用户自定义分类集合；只接受经过校验的 key 与显示名。</summary>
+    public static void SetCustomCategories(IEnumerable<CustomCategoryDefinition>? definitions)
+    {
+        var builtInKeys = new HashSet<string>(
+            Definitions.Select(static d => d.Key),
+            StringComparer.OrdinalIgnoreCase);
+        var result = new List<CategoryDefinition>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var definition in definitions ?? [])
+        {
+            if (definition is null ||
+                !IsValidCustomKey(definition.Key) ||
+                string.IsNullOrWhiteSpace(definition.DisplayName) ||
+                definition.DisplayName.Trim().Length > 40 ||
+                builtInKeys.Contains(definition.Key) ||
+                !seen.Add(definition.Key))
+            {
+                continue;
+            }
+
+            var key = definition.Key.Trim().ToLowerInvariant();
+            var name = definition.DisplayName.Trim();
+            var aliases = new List<string> { name, key };
+            aliases.AddRange(name
+                .Split(['/', '／'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(part => part.Length > 0));
+            result.Add(new CategoryDefinition(
+                new CategoryId(key),
+                key,
+                name,
+                aliases.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                (definition.Keywords ?? [])
+                    .Where(static keyword => !string.IsNullOrWhiteSpace(keyword))
+                    .Select(static keyword => keyword.Trim())
+                    .Where(static keyword => keyword.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Take(32)
+                    .ToList(),
+                IsBuiltIn: false));
+
+            if (result.Count >= MaxCustomCount)
+            {
+                break;
+            }
+        }
+
+        lock (Gate)
+        {
+            _custom = [.. result];
+        }
+    }
+
+    public static bool IsValidCustomKey(string? key) =>
+        !string.IsNullOrWhiteSpace(key) &&
+        CustomKeyPattern.IsMatch(key.Trim().ToLowerInvariant());
+
+    public static CategoryDefinition? Find(CategoryId id)
+    {
+        if (id.IsEmpty)
+        {
+            return null;
+        }
+
+        return All.FirstOrDefault(
+            definition => string.Equals(definition.Key, id.Key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string ToKey(CategoryId id)
+    {
+        if (id.IsEmpty)
+        {
+            throw new ArgumentOutOfRangeException(nameof(id), id, "未知分类");
+        }
+
+        return Find(id)?.Key ?? id.Key;
+    }
 
     public static string DisplayNameOf(CategoryId id) => Find(id)?.DisplayName
         ?? throw new ArgumentOutOfRangeException(nameof(id), id, "未知分类");
@@ -89,8 +190,9 @@ public static class CategoryCatalog
         }
 
         var normalized = Normalize(value);
+        var all = All;
 
-        foreach (var definition in Definitions)
+        foreach (var definition in all)
         {
             if (string.Equals(Normalize(definition.Key), normalized, StringComparison.Ordinal))
             {
@@ -114,11 +216,11 @@ public static class CategoryCatalog
             }
         }
 
-        // 兼容 enum 名称（Study / study）与资源包文件名（folder_study.ico / folder_study）。
+        // 兼容旧枚举名称与资源包文件名（folder_study.ico / folder_study）。
         var enumName = normalized.Replace("_", string.Empty);
-        foreach (var definition in Definitions)
+        foreach (var definition in all)
         {
-            if (string.Equals(definition.Id.ToString(), enumName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(definition.Id.Key.Replace("_", string.Empty), enumName, StringComparison.OrdinalIgnoreCase))
             {
                 id = definition.Id;
                 return true;

@@ -66,6 +66,7 @@ public partial class AiMatchViewModel : PageViewModel
 
     public override async Task ActivateAsync()
     {
+        OnPropertyChanged(nameof(Categories));
         if (!_session.HasScanned)
         {
             await _session.ScanAsync();

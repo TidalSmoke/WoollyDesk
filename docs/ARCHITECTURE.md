@@ -1,4 +1,4 @@
-﻿# WoollyDesk 架构说明（V0.9）
+﻿# WoollyDesk 架构说明（V0.10）
 
 ## 1. 设计目标
 
@@ -254,27 +254,36 @@ HistoryViewModel（类型/状态筛选、关键词、页码）
 - LIKE 的 `%`、`_`、`\` 转义；limit 1–200，offset 非负。
 - 搜索结果包含文件夹路径或事务备注，大小写不敏感。
 
-### 4.11 Creator Studio（V0.9）
+### 4.11 Creator Studio（V0.9 / V0.10）
 
 ```
 CreatorStudioViewModel
   → CreatorStudioService（导入/质量检测/标准化/草稿/导出/安装编排）
        → ICreatorImageService（Infrastructure/Imaging，CPU 线程池）
-            IconQualityAnalyzer → ImageNormalizer → AlphaEdgeProcessor → MultiSizeIcoEncoder
+            IconQualityAnalyzer → ImageNormalizer → AlphaEdgeProcessor
+            → CreatorMaskCodec（Gray8 蒙版读写与 alpha 合成）
+            → MultiSizeIcoEncoder
        → ICreatorDraftStore（CreatorDrafts/<draftId>/draft.json + Sources/Processed）
        → CreatorEditOptions（留白/缩放/偏移/边缘强度，非破坏性重处理）
        → CreatorDraft.Clone（撤销/重做内存快照）
        → ICreatorThemePackager（Staging → theme.json + ico/png/previews → ZIP）
        → IThemeInstaller（现有 SecureZipThemeInstaller，重新校验并安装）
+  → PersonalIconLibraryService（收藏/复用/归档）
+       → IPersonalIconLibraryStore（IconLibrary/<iconId>/icon.{json,png,ico}）
+  → ICustomCategoryStore（Data/custom-categories.json，启动时载入 CategoryCatalog）
 ```
 
 - 图像解码/编码使用 WPF `BitmapDecoder`/`PngBitmapEncoder`，不引入第三方图像库。
 - 标准化与缩放使用预乘 alpha；输出 1024×1024 透明 PNG。
 - `AlphaEdgeProcessor` 只清理与透明背景相连的低 alpha 白/黑边缘，不全局删除白色主体。
 - 参数化重处理从草稿 `Sources` 重新生成带唯一文件名的 PNG/ICO，旧处理结果保留，支持撤销/重做。
+- 手绘画笔保存不可变底图与 Gray8 蒙版：擦除/恢复只改蒙版；应用时生成新的 PNG/ICO，旧输出保留。
+- `CategoryId` 是字符串 key 的强类型值，内置 10 个分类与最多 32 个用户自定义分类走同一解析、持久化与主题映射路径。
+- 主题 Schema 1.1 可选 `category_names` 携带自定义分类显示名；无该字段的 1.0 主题继续按本地分类目录读取。
+- 个人图标库是独立副本，不与草稿或正式主题共享文件；移除时移动到 `RemovedIconLibrary` 归档。
 - ICO 七层均为真实 PNG 图层；编码后调用 `IcoValidator`。
-- 草稿与正式主题分离；支持从已安装主题复制草稿，原主题版本不覆盖。
-- 创作流程不调用 `WindowsIconEngine`，不触碰真实桌面。
+- 草稿、图标库与正式主题分离；支持从已安装主题复制草稿，原主题版本不覆盖。
+- 创作、收藏、画笔、预览与草稿保存均不调用 `WindowsIconEngine`，不触碰真实桌面。
 
 ### 4.12 运行机制（V0.5）
 
@@ -313,9 +322,13 @@ Prepared ──► Applying ──► Applied
 ```
 %LOCALAPPDATA%\WoollyDesk\
   Data\woollydesk.db            SQLite 可查询镜像（可重建）
+  Data\custom-categories.json   用户自定义分类（最多 32 个）
   Snapshots\<id>.json/.bin      原始状态快照（独立恢复数据）
   Journal\<txId>.json           每事务完整状态（权威日志）
   Themes\<themeId>\<version>\   不可变主题资产
+  CreatorDrafts\<draftId>\      创作草稿（Sources/Processed/draft.json）
+  IconLibrary\<iconId>\         个人图标库独立副本（icon.json/png/ico）
+  RemovedIconLibrary\           已移除图标库条目归档
   RemovedThemes\                已移除主题归档（不删除）
   Secrets\                      DPAPI 加密的 AI API Key
   Staging\                      导入暂存（导入结束清理）
