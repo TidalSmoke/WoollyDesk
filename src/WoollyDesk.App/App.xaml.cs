@@ -182,8 +182,11 @@ public partial class App : System.Windows.Application
         try
         {
             var seeder = _services.GetRequiredService<BuiltInThemeSeeder>();
-            var source = Path.Combine(AppContext.BaseDirectory, "Resources", "themes", "woolly-cottage");
-            await seeder.EnsureInstalledAsync(source);
+            var resources = Path.Combine(AppContext.BaseDirectory, "Resources", "themes");
+            foreach (var themeId in BuiltInThemes.Ids)
+            {
+                await seeder.EnsureInstalledAsync(Path.Combine(resources, themeId), themeId);
+            }
 
             var recovery = await _services.GetRequiredService<TransactionRecoveryService>().RecoverAsync();
             if (recovery.NeedsAttention)

@@ -376,7 +376,8 @@ public sealed class DesktopSession
             return candidate;
         }
 
-        return Themes.FirstOrDefault(static t => t.IsBuiltIn)?.ThemeId
+        return Themes.FirstOrDefault(static t => string.Equals(t.ThemeId, DefaultThemeId, StringComparison.OrdinalIgnoreCase))?.ThemeId
+            ?? Themes.FirstOrDefault(static t => t.IsBuiltIn)?.ThemeId
             ?? Themes.FirstOrDefault()?.ThemeId
             ?? DefaultThemeId;
     }
