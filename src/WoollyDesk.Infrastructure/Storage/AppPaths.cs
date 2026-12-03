@@ -30,6 +30,9 @@ public sealed class AppPaths
     /// <summary>导入解压暂存目录，导入完成后清理。</summary>
     public string StagingDirectory => Path.Combine(Root, "Staging");
 
+    /// <summary>创作工坊草稿；与正式主题资源隔离，不得被桌面引用。</summary>
+    public string CreatorDraftsDirectory => Path.Combine(Root, "CreatorDrafts");
+
     public string LogDirectory => Path.Combine(Root, "Logs");
 
     public static AppPaths CreateDefault() =>
@@ -45,6 +48,7 @@ public sealed class AppPaths
         Directory.CreateDirectory(JournalDirectory);
         Directory.CreateDirectory(ThemesDirectory);
         Directory.CreateDirectory(StagingDirectory);
+        Directory.CreateDirectory(CreatorDraftsDirectory);
         Directory.CreateDirectory(LogDirectory);
     }
 }

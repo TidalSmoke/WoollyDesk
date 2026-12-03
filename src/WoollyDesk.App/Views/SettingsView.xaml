@@ -470,7 +470,8 @@
             <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock Text="版本路线" Style="{StaticResource SectionTitleStyle}" />
-                    <TextBlock Text="历史记录筛选与分页 · V0.8" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" />
+                    <TextBlock Text="创作工坊 · V0.9" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" />
+                    <TextBlock Text="历史记录筛选与分页 · V0.8" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
                     <TextBlock Text="桌面图标大小 · V0.7" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
                     <TextBlock Text="内置更新检查 · V0.6" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
                     <TextBlock Text="本地规则与 AI 智能匹配 · V0.3" FontSize="11.5" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />

@@ -145,7 +145,31 @@ my-theme.zip
 - 首次启动复制到持久化目录，之后不再覆盖。
 - 资源同时随程序发布：`Resources\themes\woolly-cottage\`。
 
-## 10. 打包检查清单
+## 10. 创作工坊输出（V0.9）
+
+Creator Studio 生成的主题仍严格使用本规范，不升级 Schema：
+
+```
+MyTheme/
+    theme.json
+    png/
+        folder_study.png
+    ico/
+        folder_study.ico
+    previews/
+        light.png
+        dark.png
+    README.txt
+```
+
+- `theme.json` 的 `schema_version` 固定为 `"1.0"`。
+- 只输出实际导入的分类；不完整主题允许导入，缺失分类应用时保持原图标。
+- 所有 `categories` 路径均为相对路径；ICO 为 16/24/32/48/64/128/256 七层。
+- 预览图由导出的 ICO 渲染，不包含绝对路径、密钥、数据库、日志或草稿临时文件。
+- 导出后使用现有 `SecureZipThemeInstaller` 重新导入测试；导入目标必须使用独立 `AppPaths` 测试目录。
+- 正式安装后资源位于 `Themes/<id>/<version>`，不可变；同版本冲突由现有安装器拒绝。
+
+## 11. 打包检查清单
 
 1. `theme.json` 可解析，ID/版本合法。
 2. 10 个分类均存在，或明确接受缺省跳过。

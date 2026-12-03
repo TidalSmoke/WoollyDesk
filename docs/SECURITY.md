@@ -1,4 +1,4 @@
-﻿# 安全机制与 P0 约束对照（V0.8）
+﻿# 安全机制与 P0 约束对照（V0.9）
 
 文件安全优先于任何业务需求。本文件逐条对应任务书第 5 节的 20 条 P0 约束，说明实现位置与验证方式。
 
@@ -164,6 +164,17 @@
 - `explorer` 打开目录、测试助手 `mklink`/`icacls` 均使用 `ProcessStartInfo.ArgumentList`。
 - `cmd.exe` 调用前拒绝 `" & | < > ^ %` 与换行，避免二次解析注入。
 - 更新链接仅允许 `https://github.com/...`，并拒绝带 `UserInfo` 的 URL。
+
+### 2.16 Creator Studio
+
+- 导入时先分析、再复制到 `CreatorDrafts/<draftId>/Sources`；不移动、不覆盖用户原始素材。
+- 所有草稿路径经 `PathSafety.IsPathWithin` 校验；草稿 ID 使用受限字符集。
+- 标准化/编码只在草稿 `Processed` 目录写入；导出只在应用 `Staging` 临时目录生成。
+- 导出的 theme.json 只包含相对路径；ZIP 不含绝对路径、密钥、数据库、日志或未使用临时文件。
+- 发布前使用 `ThemeValidator`；安装使用现有 `SecureZipThemeInstaller`，同 ID+版本拒绝覆盖。
+- 创作、预览、导出、草稿保存均不调用 `WindowsIconEngine`，不修改真实桌面。
+- 生成 ICO 后调用 `IcoValidator`，图层尺寸必须为 16/24/32/48/64/128/256。
+- 质量检测中的白边/黑边/杂点属于启发式“疑似”提示，不自动删除白色主体内容。
 
 ## 3. 本轮明确未做的危险操作
 

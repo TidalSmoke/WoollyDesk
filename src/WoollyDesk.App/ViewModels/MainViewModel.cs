@@ -27,6 +27,7 @@ public partial class MainViewModel : ObservableObject
         DesktopViewModel desktop,
         AiMatchViewModel aiMatch,
         ThemeCenterViewModel themeCenter,
+        CreatorStudioViewModel creator,
         PreviewViewModel preview,
         HistoryViewModel history,
         SettingsViewModel settings,
@@ -35,7 +36,7 @@ public partial class MainViewModel : ObservableObject
         IEnumerable<DesktopWidget> widgets)
     {
         _session = session;
-        Pages = [overview, desktop, aiMatch, themeCenter, preview, history, settings];
+        Pages = [overview, desktop, aiMatch, themeCenter, creator, preview, history, settings];
         _pages = Pages.ToDictionary(static page => page.Key, StringComparer.OrdinalIgnoreCase);
         _currentPage = overview;
 

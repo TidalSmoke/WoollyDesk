@@ -343,6 +343,9 @@
         <DataTemplate DataType="{x:Type vm:ThemeCenterViewModel}">
             <views:ThemeCenterView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CreatorStudioViewModel}">
+            <views:CreatorStudioView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PreviewViewModel}">
             <views:PreviewView />
         </DataTemplate>

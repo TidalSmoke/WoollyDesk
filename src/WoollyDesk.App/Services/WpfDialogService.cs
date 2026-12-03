@@ -3,6 +3,7 @@ using WoollyDesk.App.Views;
 using WoollyDesk.Domain.Ai;
 using MessageBox = System.Windows.MessageBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
 namespace WoollyDesk.App.Services;
 
@@ -19,6 +20,10 @@ public interface IDialogService
     string? PickZipFile(string title);
 
     string? PickImageFile(string title);
+
+    IReadOnlyList<string> PickImageFiles(string title);
+
+    string? PickSaveFile(string title, string filter, string defaultFileName);
 }
 
 public sealed class WpfDialogService : IDialogService
@@ -62,6 +67,33 @@ public sealed class WpfDialogService : IDialogService
             Filter = "图片 (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|所有文件 (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false,
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public IReadOnlyList<string> PickImageFiles(string title)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = title,
+            Filter = "图标素材 (*.png;*.ico)|*.png;*.ico|PNG (*.png)|*.png|ICO (*.ico)|*.ico",
+            CheckFileExists = true,
+            Multiselect = true,
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileNames : [];
+    }
+
+    public string? PickSaveFile(string title, string filter, string defaultFileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            FileName = defaultFileName,
+            AddExtension = true,
+            OverwritePrompt = true,
         };
 
         return dialog.ShowDialog() == true ? dialog.FileName : null;
