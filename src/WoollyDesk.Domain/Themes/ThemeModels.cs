@@ -21,6 +21,12 @@ public sealed class ThemeManifest
     /// <summary>categoryKey → 主题目录内的相对路径（ICO 优先）。</summary>
     public Dictionary<string, string> Categories { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 可选分类显示名（Schema 1.1）。用于携带自定义分类名称；
+    /// 1.0 主题缺失该字段时继续使用本地分类目录。
+    /// </summary>
+    public Dictionary<string, string> CategoryNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public string? PreviewLight { get; set; }
 
     public string? PreviewDark { get; set; }

@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using WoollyDesk.Application.Creator;
 using WoollyDesk.Domain.Categories;
@@ -354,6 +356,215 @@ public sealed class CreatorStudioTests
         Assert.Equal(CategoryId.Study, studio.RecommendCategory("folder_study.png").Category);
         Assert.Null(studio.RecommendCategory("unknown-xyz.png").Category);
         Assert.Null(studio.RecommendCategory("study-games.png").Category);
+    }
+
+    [Fact]
+    public async Task BrushMask_EraseAndRestore_ChangesAlphaAndKeepsBaseImmutable()
+    {
+        using var workspace = new TestWorkspace("creator-brush");
+        var images = CreateImageService();
+        var (studio, _) = CreateStudio(workspace, images);
+        var draft = await studio.CreateDraftAsync("brush");
+        var imported = await studio.ImportAssetAsync(draft, CategoryId.Study, Asset("bunny.png"));
+        Assert.True(imported.Success, imported.Error);
+        var asset = Assert.Single(draft.Categories).Value;
+        var originalProcessed = studio.ResolveDraftPath(draft, asset.ProcessedPngRelativePath);
+        var baseline = await images.AnalyzeAsync(originalProcessed);
+
+        var session = await studio.BeginBrushAsync(draft, CategoryId.Study);
+        Assert.True(session.Success, session.Error);
+        Assert.NotNull(session.BasePngPath);
+        Assert.NotNull(session.Mask);
+        Assert.Equal(CreatorStudioService.BrushCanvasSize * CreatorStudioService.BrushCanvasSize, session.Mask!.Length);
+        Assert.All(session.Mask, static value => Assert.Equal(byte.MaxValue, value));
+        var baseHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(session.BasePngPath!)));
+
+        var erasedMask = (byte[])session.Mask.Clone();
+        EraseMaskRegion(erasedMask, 380, 380, 640, 640, 0);
+        var erased = await studio.ApplyBrushAsync(
+            draft,
+            CategoryId.Study,
+            erasedMask,
+            CreatorStudioService.BrushCanvasSize,
+            CreatorStudioService.BrushCanvasSize);
+        Assert.True(erased.Success, erased.Error);
+        var erasedPath = studio.ResolveDraftPath(draft, Assert.Single(draft.Categories).Value.ProcessedPngRelativePath);
+        var erasedReport = await images.AnalyzeAsync(erasedPath);
+        Assert.True(erasedReport.OpaqueRatio < baseline.OpaqueRatio);
+        Assert.Equal(baseHash, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(session.BasePngPath!))));
+        Assert.True(File.Exists(originalProcessed));
+
+        var restoreSession = await studio.BeginBrushAsync(draft, CategoryId.Study);
+        Assert.True(restoreSession.Success, restoreSession.Error);
+        var restoredMask = (byte[])restoreSession.Mask!.Clone();
+        EraseMaskRegion(restoredMask, 380, 380, 640, 640, 255);
+        var restored = await studio.ApplyBrushAsync(
+            draft,
+            CategoryId.Study,
+            restoredMask,
+            CreatorStudioService.BrushCanvasSize,
+            CreatorStudioService.BrushCanvasSize);
+        Assert.True(restored.Success, restored.Error);
+        var restoredPath = studio.ResolveDraftPath(draft, Assert.Single(draft.Categories).Value.ProcessedPngRelativePath);
+        var restoredReport = await images.AnalyzeAsync(restoredPath);
+        Assert.True(restoredReport.OpaqueRatio > erasedReport.OpaqueRatio);
+    }
+
+    [Fact]
+    public async Task PersonalLibrary_SavesIndependentCopyAndImportsIntoNewDraft()
+    {
+        using var workspace = new TestWorkspace("creator-library");
+        var images = CreateImageService();
+        var (studio, _) = CreateStudio(workspace, images);
+        var library = new PersonalIconLibraryService(
+            new FileSystemPersonalIconLibraryStore(workspace.Paths),
+            studio,
+            NullLogger<PersonalIconLibraryService>.Instance);
+
+        var draft = await studio.CreateDraftAsync("library-source");
+        var imported = await studio.ImportAssetAsync(draft, CategoryId.Study, Asset("bunny.png"));
+        Assert.True(imported.Success, imported.Error);
+
+        var saved = await library.SaveCurrentAsync(draft, CategoryId.Study, "兔子收藏");
+        Assert.True(saved.Success, saved.Error);
+        var entry = Assert.IsType<PersonalIconEntry>(saved.Entry);
+        var pngPath = library.GetPngPath(entry);
+        Assert.True(File.Exists(pngPath));
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(pngPath)!, "icon.ico")));
+        Assert.Single(await library.ListAsync());
+
+        // 删除源草稿目录后，图标库副本仍然可用。
+        Directory.Delete(studio.ResolveDraftPath(draft, "Sources"), recursive: true);
+        Assert.True(File.Exists(pngPath));
+
+        var target = await studio.CreateDraftAsync("library-target");
+        var reused = await library.ImportAsync(target, CategoryId.Project, entry);
+        Assert.True(reused.Success, reused.Error);
+        Assert.True(target.Categories.ContainsKey("project"));
+    }
+
+    [Fact]
+    public async Task CustomCategory_ExportsSchema11WithNamesAndReimports()
+    {
+        try
+        {
+            CategoryCatalog.SetCustomCategories(
+            [
+                new CustomCategoryDefinition("travel", "旅行 / 相册", ["旅行", "trip"]),
+            ]);
+
+            using var workspace = new TestWorkspace("creator-custom-category");
+            var images = CreateImageService();
+            var (studio, _) = CreateStudio(workspace, images);
+            var draft = await studio.CreateDraftAsync("自定义分类主题");
+            var category = new CategoryId("travel");
+
+            var imported = await studio.ImportAssetAsync(draft, category, Asset("bunny.png"));
+            Assert.True(imported.Success, imported.Error);
+
+            var zipPath = Path.Combine(workspace.TempRoot, "custom-theme.zip");
+            var package = await studio.ExportAsync(draft, zipPath);
+            Assert.True(package.Success, package.Error);
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                var manifestEntry = Assert.Single(archive.Entries, entry => entry.FullName == "theme.json");
+                using var stream = manifestEntry.Open();
+                using var document = JsonDocument.Parse(stream);
+                var root = document.RootElement;
+                Assert.Equal("1.1", root.GetProperty("schema_version").GetString());
+                Assert.Equal("travel", root.GetProperty("categories").EnumerateObject().Single().Name);
+                Assert.Equal("旅行 / 相册", root.GetProperty("category_names").GetProperty("travel").GetString());
+            }
+
+            var installed = await studio.InstallAsync(zipPath);
+            Assert.True(installed.Success, installed.Error);
+            Assert.Equal("1.1", installed.Theme!.Manifest.SchemaVersion);
+            Assert.Equal("旅行 / 相册", installed.Theme.Manifest.CategoryNames["travel"]);
+        }
+        finally
+        {
+            CategoryCatalog.SetCustomCategories(null);
+        }
+    }
+
+    [Fact]
+    public async Task CustomCategoryStore_PersistsValidDefinitionsAndDropsReserved()
+    {
+        using var workspace = new TestWorkspace("creator-custom-store");
+        var store = new FileSystemCustomCategoryStore(workspace.Paths);
+
+        await store.SaveAsync(
+        [
+            new CustomCategoryDefinition("travel", "旅行 / 相册", ["trips"]),
+            new CustomCategoryDefinition("study", "重复内置", []),
+            new CustomCategoryDefinition("../escape", "非法", []),
+        ]);
+
+        var loaded = await store.LoadAsync();
+        var definition = Assert.Single(loaded);
+        Assert.Equal("travel", definition.Key);
+        Assert.Equal("旅行 / 相册", definition.DisplayName);
+        Assert.Contains("trips", definition.Keywords);
+    }
+
+    [Fact]
+    public async Task PersonalLibrary_RemoveArchivesEntryWithoutTouchingDraft()
+    {
+        using var workspace = new TestWorkspace("creator-library-remove");
+        var images = CreateImageService();
+        var (studio, _) = CreateStudio(workspace, images);
+        var library = new PersonalIconLibraryService(
+            new FileSystemPersonalIconLibraryStore(workspace.Paths),
+            studio,
+            NullLogger<PersonalIconLibraryService>.Instance);
+        var draft = await studio.CreateDraftAsync("library-remove");
+        Assert.True((await studio.ImportAssetAsync(draft, CategoryId.Study, Asset("bunny.png"))).Success);
+
+        var saved = await library.SaveCurrentAsync(draft, CategoryId.Study, "待移除");
+        Assert.True(saved.Success, saved.Error);
+        var entry = Assert.IsType<PersonalIconEntry>(saved.Entry);
+
+        var removed = await library.RemoveAsync(entry);
+        Assert.True(removed.Success, removed.Error);
+        Assert.Empty(await library.ListAsync());
+        Assert.True(Directory.Exists(workspace.Paths.RemovedIconLibraryDirectory));
+        Assert.Single(Directory.EnumerateDirectories(workspace.Paths.RemovedIconLibraryDirectory));
+        Assert.True(File.Exists(studio.ResolveDraftPath(draft, Assert.Single(draft.Categories).Value.ProcessedPngRelativePath)));
+    }
+
+    private static void EraseMaskRegion(
+        byte[] mask,
+        int left,
+        int top,
+        int right,
+        int bottom,
+        byte value)
+    {
+        const int size = CreatorStudioService.BrushCanvasSize;
+        for (var y = top; y < bottom; y++)
+        {
+            for (var x = left; x < right; x++)
+            {
+                mask[(y * size) + x] = value;
+            }
+        }
+    }
+
+    private static (CreatorStudioService Studio, FileSystemCreatorDraftStore Drafts) CreateStudio(
+        TestWorkspace workspace,
+        CreatorImageService images)
+    {
+        var drafts = new FileSystemCreatorDraftStore(workspace.Paths);
+        var packager = new CreatorThemePackager(workspace.Paths, drafts, images);
+        var installer = new SecureZipThemeInstaller(workspace.Paths, NullLogger<SecureZipThemeInstaller>.Instance);
+        var studio = new CreatorStudioService(
+            images,
+            drafts,
+            packager,
+            installer,
+            NullLogger<CreatorStudioService>.Instance);
+        return (studio, drafts);
     }
 
     private static CreatorImageService CreateImageService() =>

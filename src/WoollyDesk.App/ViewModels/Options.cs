@@ -4,7 +4,8 @@ namespace WoollyDesk.App.ViewModels;
 
 public sealed record CategoryOption(CategoryId? Id, string DisplayName)
 {
-    public static IReadOnlyList<CategoryOption> All { get; } =
+    /// <summary>每次访问都读取当前分类目录，包含运行时新增的自定义分类。</summary>
+    public static IReadOnlyList<CategoryOption> All =>
     [
         new(null, "待匹配"),
         .. CategoryCatalog.All.Select(static definition =>

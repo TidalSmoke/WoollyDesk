@@ -1,6 +1,8 @@
 using System.IO;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using WoollyDesk.App.ViewModels;
 using UserControl = System.Windows.Controls.UserControl;
 using DragEventArgs = System.Windows.DragEventArgs;
@@ -14,6 +16,44 @@ public partial class CreatorStudioView : UserControl
     public CreatorStudioView()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+    }
+
+    private CreatorStudioViewModel? _viewModel;
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        _viewModel = e.NewValue as CreatorStudioViewModel;
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CreatorStudioViewModel.BrushBaseImage) || _viewModel is null)
+        {
+            return;
+        }
+
+        var mask = _viewModel.BrushMaskBytes;
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Loaded,
+            () => BrushPad.LoadMask(mask));
+    }
+
+    private void OnBrushMaskChanged(object? sender, EventArgs e)
+    {
+        if (_viewModel is not null)
+        {
+            _viewModel.PendingBrushMask = BrushPad.GetMask();
+        }
     }
 
     private void OnDragOver(object sender, DragEventArgs e)

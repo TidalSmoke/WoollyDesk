@@ -14,6 +14,8 @@ namespace WoollyDesk.Application.Creator;
 /// </summary>
 public sealed class CreatorStudioService
 {
+    public const int BrushCanvasSize = 1024;
+
     private static readonly Regex ThemeIdPattern = new(
         "^[a-z0-9][a-z0-9._-]{0,63}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -298,6 +300,8 @@ public sealed class CreatorStudioService
                 IcoRelativePath = ToRelative(_drafts.GetDraftDirectory(draft.DraftId), processedIco),
                 Normalization = options,
                 EdgeCleanup = edgeCleanup,
+                BrushBaseRelativePath = null,
+                BrushMaskRelativePath = null,
             };
             draft.Categories[key] = updated;
             await _drafts.SaveAsync(draft, cancellationToken);
@@ -311,6 +315,158 @@ public sealed class CreatorStudioService
         {
             _logger.LogWarning(ex, "重新处理素材失败：{Category}", category);
             return new CreatorAssetResult(false, "重新处理失败：" + ex.Message, category, null);
+        }
+    }
+
+    public async Task<BrushSessionResult> BeginBrushAsync(
+        CreatorDraft draft,
+        CategoryId category,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var key = CategoryCatalog.ToKey(category);
+        if (!draft.Categories.TryGetValue(key, out var asset))
+        {
+            return new BrushSessionResult(false, "该分类还没有素材。", null, null, null, 0, 0);
+        }
+
+        var draftRoot = _drafts.GetDraftDirectory(draft.DraftId);
+        try
+        {
+            var processedPng = ResolveDraftPath(draft, asset.ProcessedPngRelativePath);
+            string basePath;
+            string maskPath;
+
+            if (!string.IsNullOrWhiteSpace(asset.BrushBaseRelativePath) &&
+                !string.IsNullOrWhiteSpace(asset.BrushMaskRelativePath))
+            {
+                basePath = ResolveDraftPath(draft, asset.BrushBaseRelativePath);
+                maskPath = ResolveDraftPath(draft, asset.BrushMaskRelativePath);
+            }
+            else
+            {
+                var suffix = "-" + Guid.NewGuid().ToString("N");
+                var processedDirectory = Path.GetDirectoryName(processedPng)!;
+                basePath = Path.Combine(processedDirectory, key + "-brushbase" + suffix + ".png");
+                maskPath = Path.Combine(processedDirectory, key + "-mask" + suffix + ".png");
+
+                if (!string.Equals(
+                        Path.GetFullPath(processedPng),
+                        Path.GetFullPath(basePath),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Copy(processedPng, basePath, overwrite: false);
+                }
+
+                await _images.CreateOpaqueMaskAsync(
+                    maskPath,
+                    BrushCanvasSize,
+                    BrushCanvasSize,
+                    cancellationToken);
+
+                asset = asset with
+                {
+                    BrushBaseRelativePath = ToRelative(draftRoot, basePath),
+                    BrushMaskRelativePath = ToRelative(draftRoot, maskPath),
+                };
+                draft.Categories[key] = asset;
+                await _drafts.SaveAsync(draft, cancellationToken);
+            }
+
+            var mask = await _images.ReadMaskAsync(
+                maskPath,
+                BrushCanvasSize,
+                BrushCanvasSize,
+                cancellationToken);
+
+            return new BrushSessionResult(
+                true,
+                null,
+                basePath,
+                maskPath,
+                mask,
+                BrushCanvasSize,
+                BrushCanvasSize);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _logger.LogWarning(ex, "初始化手绘画笔失败：{Category}", category);
+            return new BrushSessionResult(false, "无法初始化手绘画笔：" + ex.Message, null, null, null, 0, 0);
+        }
+    }
+
+    public async Task<CreatorAssetResult> ApplyBrushAsync(
+        CreatorDraft draft,
+        CategoryId category,
+        byte[] mask,
+        int width,
+        int height,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(mask);
+
+        if (width != BrushCanvasSize || height != BrushCanvasSize || mask.Length != width * height)
+        {
+            return new CreatorAssetResult(false, "画笔蒙版尺寸无效。", category, null);
+        }
+
+        var key = CategoryCatalog.ToKey(category);
+        if (!draft.Categories.TryGetValue(key, out var asset))
+        {
+            return new CreatorAssetResult(false, "该分类还没有素材。", category, null);
+        }
+
+        if (string.IsNullOrWhiteSpace(asset.BrushBaseRelativePath) ||
+            string.IsNullOrWhiteSpace(asset.BrushMaskRelativePath))
+        {
+            return new CreatorAssetResult(false, "请先启用手绘画笔。", category, null);
+        }
+
+        var draftRoot = _drafts.GetDraftDirectory(draft.DraftId);
+        try
+        {
+            var basePath = ResolveDraftPath(draft, asset.BrushBaseRelativePath);
+            var oldMaskPath = ResolveDraftPath(draft, asset.BrushMaskRelativePath);
+            var processedDirectory = Path.GetDirectoryName(oldMaskPath)!;
+            var suffix = "-" + Guid.NewGuid().ToString("N");
+            var maskPath = Path.Combine(processedDirectory, key + "-mask" + suffix + ".png");
+            var processedPng = Path.Combine(processedDirectory, key + "-brush" + suffix + ".png");
+            var processedIco = Path.Combine(processedDirectory, key + "-brush" + suffix + ".ico");
+
+            await _images.SaveMaskAsync(mask, width, height, maskPath, cancellationToken);
+            await _images.ApplyMaskAsync(basePath, maskPath, processedPng, cancellationToken);
+            var ico = await _images.EncodeIcoAsync(processedPng, processedIco, cancellationToken);
+            if (!ico.Success)
+            {
+                TryDelete(maskPath);
+                TryDelete(processedPng);
+                TryDelete(processedIco);
+                return new CreatorAssetResult(false, ico.Error ?? "ICO 编码失败。", category, null);
+            }
+
+            var updated = asset with
+            {
+                ProcessedPngRelativePath = ToRelative(draftRoot, processedPng),
+                IcoRelativePath = ToRelative(draftRoot, processedIco),
+                BrushMaskRelativePath = ToRelative(draftRoot, maskPath),
+            };
+            draft.Categories[key] = updated;
+            await _drafts.SaveAsync(draft, cancellationToken);
+            return new CreatorAssetResult(true, null, category, updated);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _logger.LogWarning(ex, "应用手绘画笔失败：{Category}", category);
+            return new CreatorAssetResult(false, "应用画笔失败：" + ex.Message, category, null);
         }
     }
 
