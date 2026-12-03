@@ -29,8 +29,11 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
 
     public async Task<ThemeImportResult> ImportFromZipAsync(
         string zipPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<ThemeImportProgress>? progress = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        progress?.Report(new("正在检查压缩包…"));
         if (!PathSafety.IsLocalAbsolutePath(zipPath) ||
             !string.Equals(Path.GetExtension(zipPath), ".zip", StringComparison.OrdinalIgnoreCase))
         {
@@ -58,22 +61,29 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
             {
                 using (var archive = ZipFile.OpenRead(zipPath))
                 {
-                    var archiveError = ValidateArchive(archive);
+                    var archiveError = ValidateArchive(archive, cancellationToken);
                     if (archiveError is not null)
                     {
                         return new ThemeImportResult(false, null, archiveError);
                     }
 
+                    var completed = 0;
+                    var total = archive.Entries.Count;
+                    progress?.Report(new("正在解压…", completed, total));
                     foreach (var entry in archive.Entries)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        if (!ExtractEntry(entry, staging, out var extractionError))
+                        if (!ExtractEntry(entry, staging, cancellationToken, out var extractionError))
                         {
                             return new ThemeImportResult(false, null, extractionError);
                         }
+
+                        progress?.Report(new("正在解压…", ++completed, total));
                     }
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(new("正在校验主题资源…"));
                 var root = FindThemeRoot(staging, zipPath, out var rootError);
                 if (root is null)
                 {
@@ -98,6 +108,7 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
                     return new ThemeImportResult(false, null, "该主题版本已安装。请提升版本号后再导入。");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 Directory.Move(root, target);
 
@@ -120,7 +131,7 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
         }
     }
 
-    private static string? ValidateArchive(ZipArchive archive)
+    private static string? ValidateArchive(ZipArchive archive, CancellationToken cancellationToken)
     {
         if (archive.Entries.Count == 0)
         {
@@ -135,6 +146,7 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
         long total = 0;
         foreach (var entry in archive.Entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (entry.FullName.IndexOf('\0') >= 0 || !PathSafety.IsSafeZipEntryName(entry.FullName))
             {
                 return $"主题包包含不安全路径：{entry.FullName}";
@@ -160,7 +172,7 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
         return null;
     }
 
-    private static bool ExtractEntry(ZipArchiveEntry entry, string staging, out string? error)
+    private static bool ExtractEntry(ZipArchiveEntry entry, string staging, CancellationToken cancellationToken, out string? error)
     {
         error = null;
         var relative = PathSafety.ToSafeRelativePath(entry.FullName);
@@ -195,6 +207,7 @@ public sealed class SecureZipThemeInstaller : IThemeInstaller
             int read;
             while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 written += read;
                 if (written > MaxEntryBytes)
                 {
