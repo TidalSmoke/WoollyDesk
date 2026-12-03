@@ -17,6 +17,7 @@ using WoollyDesk.Application.Seasons;
 using WoollyDesk.Application.Updates;
 using WoollyDesk.Domain.Abstractions;
 using WoollyDesk.Domain.Ai;
+using WoollyDesk.Domain.Notes;
 using WoollyDesk.Infrastructure.Ai;
 using WoollyDesk.Infrastructure.Creator;
 using WoollyDesk.Infrastructure.Imaging;
@@ -121,6 +122,9 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IconApplicationService>();
         services.AddSingleton<IFolderMetadataRepository, SqliteFolderMetadataRepository>();
         services.AddSingleton<IAppSettingsRepository, SqliteAppSettingsRepository>();
+        services.AddSingleton<IDesktopNoteStore, FileSystemDesktopNoteStore>();
+        services.AddSingleton(sp => new DesktopWidget("桌面便签", "\uE70B",
+            () => new Views.DesktopNoteWindow(sp.GetRequiredService<IDesktopNoteStore>())));
         services.AddSingleton<DesktopSession>();
         services.AddSingleton<HistoryService>();
         services.AddSingleton(_ => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
@@ -147,6 +151,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IconPreviewService>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<NavigationService>();
+        services.AddSingleton(new DesktopWidget("专注钟", "\uE916", () => new Views.FocusTimerWindow()));
         services.AddSingleton<OverviewViewModel>();
         services.AddSingleton<DesktopViewModel>();
         services.AddSingleton<AiMatchViewModel>();
@@ -193,8 +198,11 @@ public partial class App : System.Windows.Application
         try
         {
             var seeder = _services.GetRequiredService<BuiltInThemeSeeder>();
-            var source = Path.Combine(AppContext.BaseDirectory, "Resources", "themes", "woolly-cottage");
-            await seeder.EnsureInstalledAsync(source);
+            var resources = Path.Combine(AppContext.BaseDirectory, "Resources", "themes");
+            foreach (var themeId in BuiltInThemes.Ids)
+            {
+                await seeder.EnsureInstalledAsync(Path.Combine(resources, themeId), themeId);
+            }
 
             var recovery = await _services.GetRequiredService<TransactionRecoveryService>().RecoverAsync();
             if (recovery.NeedsAttention)

@@ -32,19 +32,23 @@ public partial class MainViewModel : ObservableObject
         HistoryViewModel history,
         SettingsViewModel settings,
         DesktopSession session,
-        NavigationService navigation)
+        NavigationService navigation,
+        IEnumerable<DesktopWidget> widgets)
     {
         _session = session;
         Pages = [overview, desktop, aiMatch, themeCenter, creator, preview, history, settings];
         _pages = Pages.ToDictionary(static page => page.Key, StringComparer.OrdinalIgnoreCase);
         _currentPage = overview;
 
+        Widgets = widgets.ToArray();
         navigation.NavigationRequested += NavigateTo;
         _session.Changed += (_, _) => UpdateHeader();
         UpdateHeader();
     }
 
     public ObservableCollection<PageViewModel> Pages { get; }
+
+    public IReadOnlyList<DesktopWidget> Widgets { get; }
 
     public string AppVersionText =>
         "V" + (typeof(MainViewModel).Assembly.GetName().Version?.ToString(2) ?? "0.0");

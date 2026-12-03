@@ -317,7 +317,7 @@ public partial class DesktopViewModel : PageViewModel
 
     private async Task SaveCategoryAsync(FolderItemViewModel item)
     {
-        if (_rebuilding || item.SelectedCategory?.Id is not { } category)
+        if (_rebuilding || item.SelectedCategory is null)
         {
             UpdateSummary();
             return;
@@ -325,11 +325,20 @@ public partial class DesktopViewModel : PageViewModel
 
         try
         {
-            await _session.SetCategoryAsync(item.FolderId, category);
-            StatusText = $"已保存「{item.Name}」的分类：{item.SelectedCategory.DisplayName}";
+            if (item.SelectedCategory.Id is { } category)
+            {
+                await _session.SetCategoryAsync(item.FolderId, category);
+                StatusText = $"已保存「{item.Name}」的分类：{item.SelectedCategory.DisplayName}";
+            }
+            else
+            {
+                await _session.ClearCategoryAsync(item.FolderId);
+                StatusText = $"已将「{item.Name}」设为待匹配";
+            }
         }
         catch (Exception ex)
         {
+            Rebuild();
             StatusText = "保存分类失败：" + ex.Message;
         }
 

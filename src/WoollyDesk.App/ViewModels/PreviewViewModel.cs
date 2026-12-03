@@ -20,6 +20,8 @@ public sealed record PreviewSideViewModel(
     string Caption,
     bool ShowFallback);
 
+public sealed record DesktopPreviewGroup(string Title, IReadOnlyList<PreviewSideViewModel> Folders);
+
 public partial class PreviewViewModel : PageViewModel
 {
     private static readonly Brush LightCanvas = Frozen(0xF3, 0xF0, 0xEA);
@@ -67,7 +69,13 @@ public partial class PreviewViewModel : PageViewModel
     private string _categoryText = string.Empty;
 
     [ObservableProperty]
-    private bool _isWholeTheme;
+    [NotifyPropertyChangedFor(nameof(IsWholeTheme), nameof(IsSingleFolder), nameof(IsDesktopPreview), nameof(ShowEmptyFolders))]
+    private string _previewScope = "folder";
+
+    public bool IsWholeTheme => PreviewScope == "theme";
+    public bool IsSingleFolder => PreviewScope == "folder";
+    public bool IsDesktopPreview => PreviewScope == "desktop";
+    public bool ShowEmptyFolders => !IsWholeTheme && !HasFolders;
 
     [ObservableProperty]
     private Brush _canvasBackground = LightCanvas;
@@ -79,6 +87,7 @@ public partial class PreviewViewModel : PageViewModel
     private bool _hasWallpaper;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyFolders))]
     private bool _hasFolders;
 
     [ObservableProperty]
@@ -113,6 +122,8 @@ public partial class PreviewViewModel : PageViewModel
     public ObservableCollection<ThemeIconPreviewItem> ThemeIcons { get; } = [];
 
     public ObservableCollection<PreviewSideViewModel> Sides { get; } = [];
+
+    public ObservableCollection<DesktopPreviewGroup> DesktopGroups { get; } = [];
 
     public IReadOnlyList<PreviewModeOption> Modes => PreviewModeOption.All;
 
@@ -215,7 +226,7 @@ public partial class PreviewViewModel : PageViewModel
                             string.Equals(theme.Id, _session.CurrentThemeId, StringComparison.OrdinalIgnoreCase))
                         ?? Themes.FirstOrDefault();
 
-        HasFolders = Folders.Count > 0;
+        HasFolders = IsDesktopPreview ? _session.Folders.Count > 0 : Folders.Count > 0;
         HasThemes = Themes.Count > 0;
 
         _suppress = false;
@@ -235,12 +246,21 @@ public partial class PreviewViewModel : PageViewModel
             }
         }
 
-        _previewIcons = map;
+        if (string.Equals(themeId, SelectedTheme?.Id ?? _session.CurrentThemeId, StringComparison.OrdinalIgnoreCase))
+        {
+            _previewIcons = map;
+        }
     }
 
     private void UpdatePreview()
     {
         Sides.Clear();
+        DesktopGroups.Clear();
+        if (IsDesktopPreview)
+        {
+            UpdateDesktopPreview();
+            return;
+        }
 
         var state = SelectedFolder is null
             ? null
@@ -286,6 +306,38 @@ public partial class PreviewViewModel : PageViewModel
                 state.Name,
                 CategoryText,
                 afterImage is null));
+        }
+    }
+
+    private void UpdateDesktopPreview()
+    {
+        var states = _session.Folders;
+        var size = (int)Math.Clamp(IconSize, 32, 256);
+        var mode = SelectedMode?.Key ?? "after";
+        if (states.Count == 0)
+        {
+            return;
+        }
+
+        if (mode is "before" or "compare")
+        {
+            DesktopGroups.Add(new("应用前", states.Select(state =>
+            {
+                var image = _icons.Load(state.CurrentIcon?.IconPath, size);
+                return new PreviewSideViewModel("应用前", image, state.Name, string.Empty, image is null);
+            }).ToList()));
+        }
+
+        if (mode is "after" or "compare")
+        {
+            DesktopGroups.Add(new("应用后", states.Select(state =>
+            {
+                var target = state.CanApply && state.Category is { } category &&
+                    _previewIcons.TryGetValue(category, out var iconPath) ? iconPath : null;
+                var image = _icons.Load(target ?? state.CurrentIcon?.IconPath, size);
+                var caption = target is null ? "保持原样" : CategoryCatalog.DisplayNameOf(state.Category!.Value);
+                return new PreviewSideViewModel("应用后", image, state.Name, caption, image is null);
+            }).ToList()));
         }
     }
 
@@ -348,12 +400,10 @@ public partial class PreviewViewModel : PageViewModel
         UpdateThemeGrid();
     }
 
-    partial void OnIsWholeThemeChanged(bool value)
+    partial void OnPreviewScopeChanged(string value)
     {
-        if (value)
-        {
-            UpdateThemeGrid();
-        }
+        HasFolders = IsDesktopPreview ? _session.Folders.Count > 0 : Folders.Count > 0;
+        UpdatePreview();
     }
 
     private static Brush Frozen(byte r, byte g, byte b)

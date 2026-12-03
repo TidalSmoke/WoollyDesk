@@ -64,6 +64,11 @@ public sealed partial class SeasonRuleEditViewModel : ObservableObject
     }
 }
 
+public sealed record HolidayCalendarOption(LunarHoliday Holiday, string Name)
+{
+    public string Label => Holiday == LunarHoliday.None ? Name : $"农历 · {Name}";
+}
+
 public sealed partial class HolidayEditViewModel : ObservableObject
 {
     public HolidayEditViewModel(HolidayRule rule, IReadOnlyList<SeasonThemeOption> themes)
@@ -71,6 +76,7 @@ public sealed partial class HolidayEditViewModel : ObservableObject
         Id = rule.Id;
         Themes = themes;
         Name = rule.Name;
+        _calendarOption = CalendarOptions.FirstOrDefault(option => option.Holiday == rule.LunarHoliday) ?? CalendarOptions[0];
         StartMonth = rule.StartMonth.ToString(CultureInfo.InvariantCulture);
         StartDay = rule.StartDay.ToString(CultureInfo.InvariantCulture);
         EndMonth = rule.EndMonth.ToString(CultureInfo.InvariantCulture);
@@ -81,6 +87,32 @@ public sealed partial class HolidayEditViewModel : ObservableObject
     public string Id { get; }
 
     public IReadOnlyList<SeasonThemeOption> Themes { get; }
+
+    public IReadOnlyList<HolidayCalendarOption> CalendarOptions { get; } =
+    [
+        new(LunarHoliday.None, "固定公历日期"),
+        new(LunarHoliday.SpringFestival, "春节"),
+        new(LunarHoliday.DragonBoat, "端午"),
+        new(LunarHoliday.MidAutumn, "中秋"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFixedDate), nameof(LunarDateLabel))]
+    private HolidayCalendarOption? _calendarOption;
+
+    public bool IsFixedDate => CalendarOption is null or { Holiday: LunarHoliday.None };
+
+    public string LunarDateLabel
+    {
+        get
+        {
+            var year = DateTime.Today.Year;
+            var date = SeasonCalendar.ResolveLunarHolidayDate(year, CalendarOption?.Holiday ?? LunarHoliday.None);
+            return date is { } value
+                ? value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                : $"无法计算 {year} 年的农历日期";
+        }
+    }
 
     [ObservableProperty]
     private string _name = "节日";
@@ -320,6 +352,15 @@ public partial class SeasonSettingsViewModel : ObservableObject
     {
         rule = new HolidayRule(row.Id, "节日", 1, 1, 1, 1, null);
         error = null;
+
+        if (row.CalendarOption is { Holiday: not LunarHoliday.None } preset)
+        {
+            rule = new HolidayRule(row.Id, preset.Name, 1, 1, 1, 1, row.SelectedTheme?.Id)
+            {
+                LunarHoliday = preset.Holiday,
+            };
+            return true;
+        }
 
         if (!TryParseInt(row.StartMonth, out var startMonth) ||
             !TryParseInt(row.StartDay, out var startDay) ||

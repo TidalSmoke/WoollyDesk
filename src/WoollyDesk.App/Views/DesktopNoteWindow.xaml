@@ -1,0 +1,103 @@
+<Window x:Class="WoollyDesk.App.Views.DesktopNoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="桌面便签 · 绒绒桌面" WindowStyle="ToolWindow" WindowStartupLocation="CenterScreen"
+        Width="326" Height="304" MinWidth="270" MinHeight="220" ShowInTaskbar="False"
+        Topmost="{Binding IsChecked, ElementName=Pin}" UseLayoutRounding="True"
+        Background="{Binding SelectedItem.Background, ElementName=Palette, FallbackValue=#FFF5D8}"
+        Foreground="{StaticResource InkBrush}" FontFamily="Microsoft YaHei UI"
+        FocusManager.FocusedElement="{Binding ElementName=Editor}">
+    <Window.InputBindings>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </Window.InputBindings>
+    <Grid Margin="16,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+            <CheckBox x:Name="Pin" DockPanel.Dock="Right" Content="置顶" IsChecked="True"
+                      VerticalAlignment="Center" />
+            <ListBox x:Name="Palette" ItemsSource="{Binding Papers}" SelectedValuePath="Paper"
+                     SelectedValue="{Binding Paper}" IsEnabled="{Binding CanEdit}"
+                     AutomationProperties.Name="便签颜色" HorizontalAlignment="Left"
+                     Background="Transparent" BorderThickness="0" Padding="0">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="ToolTip" Value="{Binding Name}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Ring" Background="Transparent" CornerRadius="12"
+                                            BorderThickness="1.5" Padding="3" Margin="0,0,4,0">
+                                        <Ellipse Width="15" Height="15" Fill="{Binding Swatch}" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Ring" Property="BorderBrush" Value="White" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="0,12,0,8">
+            <TextBox x:Name="Editor" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="便签内容" IsEnabled="{Binding CanEdit}"
+                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                     BorderThickness="0" Background="Transparent" Padding="0"
+                     Foreground="{StaticResource InkBrush}" FontSize="15" />
+            <TextBlock Text="记下今天想做的事…" IsHitTestVisible="False" Margin="3,0,0,0"
+                       Foreground="#6C6D69" FontSize="15">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Text}" Value="" />
+                                    <Condition Binding="{Binding CanEdit}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+
+        <DockPanel Grid.Row="2">
+            <Button DockPanel.Dock="Right" Content="保存" ToolTip="保存到本机 (Ctrl+S)"
+                    Command="{Binding SaveCommand}" Style="{StaticResource SecondaryButtonStyle}"
+                    Padding="14,5" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="2,0,8,0" VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="#646561" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasError}" Value="True">
+                                <Setter Property="Foreground" Value="#993C3E" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DockPanel>
+    </Grid>
+</Window>

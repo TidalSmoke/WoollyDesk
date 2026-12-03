@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace WoollyDesk.Domain.Seasons;
 
 public enum SeasonId
@@ -23,6 +25,14 @@ public sealed record SeasonRule(
     int EndDay,
     string? ThemeId);
 
+public enum LunarHoliday
+{
+    None,
+    SpringFestival,
+    DragonBoat,
+    MidAutumn,
+}
+
 public sealed record HolidayRule(
     string Id,
     string Name,
@@ -30,7 +40,10 @@ public sealed record HolidayRule(
     int StartDay,
     int EndMonth,
     int EndDay,
-    string? ThemeId);
+    string? ThemeId)
+{
+    public LunarHoliday LunarHoliday { get; init; }
+}
 
 public static class SeasonCalendar
 {
@@ -59,7 +72,32 @@ public static class SeasonCalendar
         rules.FirstOrDefault(rule => IsInRange(date, rule.StartMonth, rule.StartDay, rule.EndMonth, rule.EndDay));
 
     public static HolidayRule? ResolveHoliday(DateOnly date, IReadOnlyList<HolidayRule> holidays) =>
-        holidays.FirstOrDefault(rule => IsInRange(date, rule.StartMonth, rule.StartDay, rule.EndMonth, rule.EndDay));
+        holidays.FirstOrDefault(rule => rule.LunarHoliday == LunarHoliday.None
+            ? IsInRange(date, rule.StartMonth, rule.StartDay, rule.EndMonth, rule.EndDay)
+            : ResolveLunarHolidayDate(date.Year, rule.LunarHoliday) == date);
+
+    public static DateOnly? ResolveLunarHolidayDate(int year, LunarHoliday holiday)
+    {
+        var (month, day) = holiday switch
+        {
+            LunarHoliday.SpringFestival => (1, 1),
+            LunarHoliday.DragonBoat => (5, 5),
+            LunarHoliday.MidAutumn => (8, 15),
+            _ => (0, 0),
+        };
+
+        var calendar = new ChineseLunisolarCalendar();
+        if (month == 0 || year < calendar.GetYear(calendar.MinSupportedDateTime) ||
+            year > calendar.GetYear(calendar.MaxSupportedDateTime))
+        {
+            return null;
+        }
+
+        // .NET 在正常月份之后插入闰月，后续月份的序号随之增加。
+        var leapMonth = calendar.GetLeapMonth(year);
+        var monthIndex = leapMonth > 0 && month >= leapMonth ? month + 1 : month;
+        return DateOnly.FromDateTime(calendar.ToDateTime(year, monthIndex, day, 0, 0, 0, 0));
+    }
 
     public static bool IsInRange(DateOnly date, int startMonth, int startDay, int endMonth, int endDay)
     {
@@ -79,8 +117,9 @@ public static class SeasonCalendar
     public static bool IsValidHoliday(HolidayRule rule) =>
         !string.IsNullOrWhiteSpace(rule.Name) &&
         rule.Name.Length <= 40 &&
-        IsValidMonthDay(rule.StartMonth, rule.StartDay) &&
-        IsValidMonthDay(rule.EndMonth, rule.EndDay);
+        Enum.IsDefined(rule.LunarHoliday) &&
+        (rule.LunarHoliday != LunarHoliday.None ||
+            (IsValidMonthDay(rule.StartMonth, rule.StartDay) && IsValidMonthDay(rule.EndMonth, rule.EndDay)));
 
     public static bool IsValidMonthDay(int month, int day) =>
         month is >= 1 and <= 12 &&

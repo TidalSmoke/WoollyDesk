@@ -14,9 +14,19 @@
                     <TextBlock Text="全部预览均在应用内部模拟，不会修改真实桌面。" FontSize="10.5"
                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
 
-                    <TextBlock Text="文件夹" Style="{StaticResource FieldLabelStyle}" />
-                    <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}"
-                              Style="{StaticResource ComboBoxStyle}" />
+                    <TextBlock Text="预览范围" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding PreviewScope, Mode=TwoWay}"
+                              Style="{StaticResource ComboBoxStyle}" AutomationProperties.AutomationId="PreviewScope">
+                        <ComboBoxItem Tag="folder">单个文件夹</ComboBoxItem>
+                        <ComboBoxItem Tag="desktop">我的桌面</ComboBoxItem>
+                        <ComboBoxItem Tag="theme">整套主题</ComboBoxItem>
+                    </ComboBox>
+
+                    <StackPanel Visibility="{Binding IsSingleFolder, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="文件夹" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}"
+                                  Style="{StaticResource ComboBoxStyle}" />
+                    </StackPanel>
 
                     <TextBlock Text="主题" Style="{StaticResource FieldLabelStyle}" />
                     <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
@@ -42,10 +52,6 @@
                             Value="{Binding IconSize, Mode=TwoWay}" />
                     <TextBlock Text="{Binding IconSize, StringFormat='{}{0:0} px'}" FontSize="10.5"
                                Foreground="{StaticResource MutedBrush}" Margin="2,2,0,0" />
-
-                    <CheckBox Content="显示整套主题（10 个分类）" IsChecked="{Binding IsWholeTheme, Mode=TwoWay}"
-                              Margin="0,14,0,0" FontSize="12" Foreground="{StaticResource InkBrush}"
-                              AutomationProperties.AutomationId="PreviewWholeThemeToggle" />
 
                     <Button Content="使用所选主题" Command="{Binding UseThemeCommand}"
                             Style="{StaticResource PrimaryButtonStyle}" Margin="0,16,0,0" HorizontalAlignment="Stretch"
@@ -88,7 +94,7 @@
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center"
                               Margin="24"
-                              Visibility="{Binding IsWholeTheme, Converter={StaticResource InverseBoolToVisibility}}">
+                              Visibility="{Binding IsSingleFolder, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel HorizontalAlignment="Center" />
@@ -119,9 +125,47 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="18"
+                              Visibility="{Binding IsDesktopPreview, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl ItemsSource="{Binding DesktopGroups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,16">
+                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{Binding DataContext.CanvasForeground, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <ItemsControl ItemsSource="{Binding Folders}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="8" MinWidth="96"
+                                                            MaxWidth="{Binding DataContext.IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            ToolTip="{Binding FolderLabel}">
+                                                    <Grid Width="{Binding DataContext.IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          Height="{Binding DataContext.IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                        <Path Data="M2,7 L2,3 Q2,2 3,2 L8,2 L10,5 L21,5 Q22,5 22,6 L22,17 Q22,18 21,18 L3,18 Q2,18 2,17 Z"
+                                                              Fill="#CFC7BA" Stretch="Uniform"
+                                                              Visibility="{Binding ShowFallback, Converter={StaticResource BoolToVisibility}}" />
+                                                        <Image Source="{Binding Image}" Stretch="Uniform" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding FolderLabel}" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{Binding DataContext.CanvasForeground, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                    <TextBlock Text="{Binding Caption}" FontSize="10.5" Opacity="0.7" TextAlignment="Center"
+                                                               Foreground="{Binding DataContext.CanvasForeground, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
                 <TextBlock Text="没有可预览的文件夹。请先在桌面管理页扫描桌面。"
                            FontSize="12" Foreground="#A8AFA9" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Visibility="{Binding HasFolders, Converter={StaticResource InverseBoolToVisibility}}" />
+                           Visibility="{Binding ShowEmptyFolders, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
         </Border>
     </Grid>
