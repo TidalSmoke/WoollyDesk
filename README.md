@@ -91,6 +91,17 @@
 - 草稿保存到 `%LOCALAPPDATA%\WoollyDesk\CreatorDrafts`，原始素材复制保存，不移动用户文件。
 - P1 暂未实现：白边/光圈自动修复、参数化编辑/撤销、批量处理、编辑已有主题、季节衍生主题。
 
+### 已合并的主线功能（V0.9 分支集成）
+
+- 文件夹分类「待匹配」重置并持久化。
+- 主题 ZIP 导入后台进度与取消。
+- 「我的桌面」批量换肤预览。
+- AI 匹配前逐项勾选允许发送的文件夹。
+- 春节 / 端午 / 中秋农历节日主题。
+- 内置主题「小深 · 蓝鲸日常」。
+- 可置顶的桌面专注钟。
+- 本地自动保存桌面便签。
+
 ### 历史记录筛选与分页（V0.8）
 
 - 按事务类型筛选：应用图标 / 恢复配置 / 恢复默认图标 / 季节切换。
@@ -170,7 +181,7 @@ dotnet test WoollyDesk.slnx
 dotnet publish src\WoollyDesk.App\WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -o publish\portable
 ```
 
-实际结果：**210 / 210 自动化测试通过**（Domain 62、Windows 69、Application 69、P0 安全 10）。
+实际结果：**240 / 240 自动化测试通过**（Domain 62、Windows 81、Application 87、P0 安全 10）。
 
 ### 自动发布
 
