@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using WoollyDesk.App.Services;
 using WoollyDesk.Application.Desktop;
 using WoollyDesk.Application.Matching;
-using WoollyDesk.Domain.Abstractions;
+using WoollyDesk.Domain.Ai;
 using WoollyDesk.Domain.Folders;
 
 namespace WoollyDesk.App.ViewModels;
@@ -13,7 +13,6 @@ public partial class AiMatchViewModel : PageViewModel
 {
     private readonly DesktopSession _session;
     private readonly AiMatchingService _matching;
-    private readonly IAppSettingsRepository _settings;
     private readonly IDialogService _dialogs;
     private readonly NavigationService _navigation;
 
@@ -44,13 +43,11 @@ public partial class AiMatchViewModel : PageViewModel
     public AiMatchViewModel(
         DesktopSession session,
         AiMatchingService matching,
-        IAppSettingsRepository settings,
         IDialogService dialogs,
         NavigationService navigation)
     {
         _session = session;
         _matching = matching;
-        _settings = settings;
         _dialogs = dialogs;
         _navigation = navigation;
     }
@@ -87,32 +84,10 @@ public partial class AiMatchViewModel : PageViewModel
             return;
         }
 
-        var availability = await _matching.GetAvailabilityAsync();
-        if (availability.Enabled)
-        {
-            var consent = await _settings.GetAsync(AppSettingKeys.AiConsentGranted);
-            if (!string.Equals(consent, "1", StringComparison.Ordinal))
-            {
-                var confirmed = _dialogs.Confirm(
-                    "AI 隐私确认",
-                    $"将向「{availability.ProviderName}」发送以下内容：\n" +
-                    "  · 文件夹名称\n  · 10 个分类名称\n\n" +
-                    "不会发送：绝对路径、文件内容、图片或任何用户文件。\n" +
-                    "返回结果只作为建议，不会自动修改桌面。\n\n是否继续？");
-
-                if (!confirmed)
-                {
-                    StatusText = "已取消智能匹配";
-                    return;
-                }
-
-                await _settings.SetAsync(AppSettingKeys.AiConsentGranted, "1");
-            }
-        }
-
         await RunAsync("正在分析文件夹（本地规则 + AI）…", async () =>
         {
-            var result = await Task.Run(() => _matching.AnalyzeAsync(_session.Folders));
+            var result = await Task.Run(() => _matching.AnalyzeAsync(
+                _session.Folders, selectAiFolders: SelectAiFoldersAsync));
             BuildRows(result);
 
             StatusText = result.AiAttempted
@@ -122,6 +97,10 @@ public partial class AiMatchViewModel : PageViewModel
             await RefreshProviderAsync();
         });
     }
+
+    private Task<IReadOnlySet<string>> SelectAiFoldersAsync(string provider, IReadOnlyList<AiFolderInput> folders) =>
+        System.Windows.Application.Current.Dispatcher.InvokeAsync(
+            () => _dialogs.SelectAiFolders(provider, folders)).Task;
 
     [RelayCommand]
     private async Task AcceptAsync(AiSuggestionRow? row)

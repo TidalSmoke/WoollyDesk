@@ -94,7 +94,8 @@ public sealed class AiMatchingService
 
     public async Task<MatchingResult> AnalyzeAsync(
         IReadOnlyList<DesktopFolderState> folders,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<string, IReadOnlyList<AiFolderInput>, Task<IReadOnlySet<string>>>? selectAiFolders = null)
     {
         var manual = folders
             .Where(static folder => folder.CanApply &&
@@ -148,6 +149,18 @@ public sealed class AiMatchingService
             .Select(suggestion => new AiFolderInput(suggestion.FolderId, suggestion.FolderName))
             .ToList();
 
+        if (selectAiFolders is not null)
+        {
+            var provider = AiProviderCatalog.DisplayName(config.ProviderId);
+            var approved = await selectAiFolders($"{provider} · {config.BaseUrl}", inputs);
+            cancellationToken.ThrowIfCancellationRequested();
+            inputs = inputs.Where(input => approved.Contains(input.FolderId)).ToList();
+            if (inputs.Count == 0)
+            {
+                return new MatchingResult(suggestions, false, "本次仅使用本地规则，未发送文件夹名称。");
+            }
+        }
+
         var aiItems = new Dictionary<string, AiClassificationItem>(StringComparer.Ordinal);
         var errors = new List<string>();
 
@@ -162,11 +175,15 @@ public sealed class AiMatchingService
 
                 if (result.Success)
                 {
+                    var batchIds = batch.Select(static input => input.FolderId).ToHashSet(StringComparer.Ordinal);
                     lock (aiItems)
                     {
                         foreach (var item in result.Items)
                         {
-                            aiItems[item.FolderId] = item;
+                            if (batchIds.Contains(item.FolderId))
+                            {
+                                aiItems[item.FolderId] = item;
+                            }
                         }
                     }
                 }
