@@ -16,6 +16,8 @@ public interface IFolderMetadataRepository
         bool confirmed,
         CancellationToken cancellationToken = default);
 
+    Task ClearCategoryAsync(string folderId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyDictionary<string, FolderCategoryMapping>> GetCategoryMappingsAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<FolderRecord>> GetRecentAsync(int limit, CancellationToken cancellationToken = default);

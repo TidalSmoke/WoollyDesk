@@ -191,6 +191,25 @@ public sealed class DesktopSession
         RaiseChanged();
     }
 
+    public async Task ClearCategoryAsync(string folderId, CancellationToken cancellationToken = default)
+    {
+        var state = Folders.FirstOrDefault(f => string.Equals(f.FolderId, folderId, StringComparison.OrdinalIgnoreCase));
+        if (state is null || state.Category is null)
+        {
+            return;
+        }
+
+        await _folders.ClearCategoryAsync(state.FolderId, cancellationToken);
+        ReplaceFolder(state with
+        {
+            Category = null,
+            CategorySource = null,
+            ThemeIconPath = null,
+            UsesCurrentThemeIcon = false,
+        });
+        RaiseChanged();
+    }
+
     public async Task SetCurrentThemeAsync(string themeId, CancellationToken cancellationToken = default)
     {
         if (Themes.All(t => !string.Equals(t.ThemeId, themeId, StringComparison.OrdinalIgnoreCase)))
