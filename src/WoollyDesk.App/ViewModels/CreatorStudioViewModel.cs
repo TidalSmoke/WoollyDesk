@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Media;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WoollyDesk.App.Services;
@@ -10,16 +11,29 @@ using WoollyDesk.Application.Desktop;
 using WoollyDesk.Domain.Categories;
 using WoollyDesk.Domain.Creator;
 using WoollyDesk.Domain.Folders;
+using WoollyDesk.Domain.Themes;
 
 namespace WoollyDesk.App.ViewModels;
 
 /// <summary>创作工坊 P0：选择一个或多个素材，生成标准主题并安装到现有主题库。</summary>
 public partial class CreatorStudioViewModel : PageViewModel
 {
+    private static readonly HashSet<string> MetadataPropertyNames =
+    [
+        nameof(ThemeId), nameof(ThemeName), nameof(ThemeAuthor), nameof(ThemeVersion),
+        nameof(ThemeDescription), nameof(SeasonalTagsText), nameof(HolidayTagsText),
+    ];
+
     private readonly CreatorStudioService _studio;
     private readonly IconPreviewService _icons;
     private readonly IDialogService _dialogs;
     private readonly DesktopSession _session;
+    private readonly DispatcherTimer _autosave;
+    private readonly Stack<CreatorDraft> _undo = [];
+    private readonly Stack<CreatorDraft> _redo = [];
+
+    private bool _suppressAutosave;
+    private CreatorDraft? _historyBefore;
 
     [ObservableProperty]
     private CreatorDraft? _draft;
@@ -72,6 +86,35 @@ public partial class CreatorStudioViewModel : PageViewModel
     [ObservableProperty]
     private string _lastPackagePath = string.Empty;
 
+    [ObservableProperty]
+    private string _paddingPercentText = "8";
+
+    [ObservableProperty]
+    private string _scalePercentText = "100";
+
+    [ObservableProperty]
+    private string _offsetXText = "0";
+
+    [ObservableProperty]
+    private string _offsetYText = "0";
+
+    [ObservableProperty]
+    private string _edgeStrengthText = "25";
+
+    [ObservableProperty]
+    private bool _isBatchImporting;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BatchSummaryText))]
+    private int _batchProgress;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BatchSummaryText))]
+    private int _batchTotal;
+
+    [ObservableProperty]
+    private InstalledTheme? _selectedInstalledTheme;
+
     public CreatorStudioViewModel(
         CreatorStudioService studio,
         IconPreviewService icons,
@@ -82,6 +125,19 @@ public partial class CreatorStudioViewModel : PageViewModel
         _icons = icons;
         _dialogs = dialogs;
         _session = session;
+
+        _autosave = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(700),
+        };
+        _autosave.Tick += OnAutosaveTick;
+        PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is { } name && MetadataPropertyNames.Contains(name))
+            {
+                ScheduleAutosave();
+            }
+        };
 
         var index = 1;
         foreach (var category in CategoryCatalog.All)
@@ -105,9 +161,17 @@ public partial class CreatorStudioViewModel : PageViewModel
 
     public ObservableCollection<CreatorDraftSummary> RecentDrafts { get; } = [];
 
+    public ObservableCollection<InstalledTheme> InstalledThemes { get; } = [];
+
     public IReadOnlyList<int> PreviewSizes { get; } = [16, 32, 48, 64, 128, 256];
 
     public bool CanExport => Draft?.HasAnyCategory == true;
+
+    public string BatchSummaryText => $"{BatchProgress} / {BatchTotal}";
+
+    public bool CanUndo => _undo.Count > 0;
+
+    public bool CanRedo => _redo.Count > 0;
 
     public override async Task ActivateAsync()
     {
@@ -130,6 +194,7 @@ public partial class CreatorStudioViewModel : PageViewModel
         }
 
         await RefreshDraftsAsync();
+        RefreshInstalledThemes();
         RefreshSlots();
     }
 
@@ -166,7 +231,96 @@ public partial class CreatorStudioViewModel : PageViewModel
                 return;
             }
 
-            await ImportPathToCategoryAsync(path, SelectedSlot.Category);
+            BeginHistory();
+            var success = await ImportPathToCategoryAsync(path, SelectedSlot.Category);
+            if (success)
+            {
+                CommitHistory();
+            }
+            else
+            {
+                CancelHistory();
+            }
+        });
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private Task UndoAsync() => RestoreHistoryAsync(_undo, _redo, "已撤销上一步。");
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private Task RedoAsync() => RestoreHistoryAsync(_redo, _undo, "已重做。");
+
+    [RelayCommand]
+    private Task ApplyEditAsync() =>
+        RunAsync("正在重新处理素材…", async () =>
+        {
+            if (Draft is null || SelectedSlot?.Asset is null)
+            {
+                _dialogs.ShowInfo("重新处理", "请先选择一个已有素材的分类。");
+                return;
+            }
+
+            if (!TryBuildEditOptions(out var normalization, out var edgeCleanup, out var error))
+            {
+                _dialogs.ShowError("处理参数", error ?? "参数无效。");
+                return;
+            }
+
+            BeginHistory();
+            var result = await _studio.ReprocessAssetAsync(
+                Draft,
+                SelectedSlot.Category,
+                normalization,
+                edgeCleanup);
+            if (!result.Success)
+            {
+                CancelHistory();
+                _dialogs.ShowError("重新处理失败", result.Error ?? "素材处理失败。");
+                return;
+            }
+
+            CommitHistory();
+            RefreshSlots();
+            LoadEditOptions(result.Asset);
+            StatusText = "素材已重新处理，原始文件未被修改。";
+        });
+
+    [RelayCommand]
+    private Task ResetEditAsync()
+    {
+        PaddingPercentText = "8";
+        ScalePercentText = "100";
+        OffsetXText = "0";
+        OffsetYText = "0";
+        EdgeStrengthText = "25";
+        return ApplyEditAsync();
+    }
+
+    [RelayCommand]
+    private Task EditInstalledThemeAsync() =>
+        RunAsync("正在从已安装主题创建草稿…", async () =>
+        {
+            var theme = SelectedInstalledTheme;
+            if (theme is null)
+            {
+                _dialogs.ShowInfo("编辑已有主题", "请选择要编辑的已安装主题。");
+                return;
+            }
+
+            if (!_dialogs.Confirm(
+                    "编辑已有主题",
+                    $"将从「{theme.Name}」复制一份创作草稿，并另存为新主题。\n" +
+                    "不会覆盖原主题版本，也不会修改桌面。是否继续？"))
+            {
+                return;
+            }
+
+            Draft = await _studio.CreateDraftFromThemeAsync(theme);
+            ClearHistory();
+            LoadMetadata(Draft);
+            RefreshSlots();
+            RefreshInstalledThemes();
+            await RefreshDraftsAsync();
+            StatusText = $"已从「{theme.Name}」创建创作草稿。";
         });
 
     [RelayCommand]
@@ -185,13 +339,16 @@ public partial class CreatorStudioViewModel : PageViewModel
                 return;
             }
 
+            BeginHistory();
             var result = await _studio.RemoveAssetAsync(Draft, SelectedSlot.Category);
             if (!result.Success)
             {
+                CancelHistory();
                 _dialogs.ShowError("移除素材", result.Error ?? "移除失败。");
                 return;
             }
 
+            CommitHistory();
             LastPackagePath = string.Empty;
             RefreshSlots();
             StatusText = "已移除分类素材。";
@@ -279,6 +436,7 @@ public partial class CreatorStudioViewModel : PageViewModel
             }
 
             await _session.RefreshThemesAsync();
+            RefreshInstalledThemes();
             await RefreshDraftsAsync();
             StatusText = $"已安装主题「{result.Theme.Name}」v{result.Theme.Version}";
             _dialogs.ShowInfo(
@@ -335,6 +493,7 @@ public partial class CreatorStudioViewModel : PageViewModel
             }
 
             Draft = draft;
+            ClearHistory();
             LoadMetadata(draft);
             RefreshSlots();
             StatusText = "已载入草稿：" + draft.Name;
@@ -342,11 +501,13 @@ public partial class CreatorStudioViewModel : PageViewModel
 
     partial void OnDraftChanged(CreatorDraft? value)
     {
+        _autosave.Stop();
         HasDraft = value is not null;
     }
 
     partial void OnSelectedSlotChanged(CreatorSlotViewModel? value)
     {
+        LoadEditOptions(value?.Asset);
         RefreshSelectedPreview();
     }
 
@@ -369,6 +530,7 @@ public partial class CreatorStudioViewModel : PageViewModel
     {
         Draft = await _studio.CreateDraftAsync("我的主题");
         LastPackagePath = string.Empty;
+        ClearHistory();
         LoadMetadata(Draft);
         RefreshSlots();
         await RefreshDraftsAsync();
@@ -384,29 +546,51 @@ public partial class CreatorStudioViewModel : PageViewModel
 
         var imported = 0;
         var errors = new List<string>();
+        BeginHistory();
+        IsBatchImporting = true;
+        BatchTotal = paths.Count;
+        BatchProgress = 0;
 
-        foreach (var path in paths)
+        try
         {
-            var category = recommendCategory
-                ? _studio.RecommendCategory(path).Category
-                : SelectedSlot?.Category;
-
-            if (category is null)
+            foreach (var path in paths)
             {
-                errors.Add($"{Path.GetFileName(path)}：无法可靠识别分类，请先选择槽位后使用「导入到所选分类」。");
-                continue;
-            }
+                var category = recommendCategory
+                    ? _studio.RecommendCategory(path).Category
+                    : SelectedSlot?.Category;
 
-            var success = await ImportPathToCategoryAsync(path, category.Value, errors);
-            if (success)
-            {
-                imported++;
+                if (category is null)
+                {
+                    errors.Add($"{Path.GetFileName(path)}：无法可靠识别分类，请先选择槽位后使用「导入到所选分类」。");
+                    BatchProgress++;
+                    continue;
+                }
+
+                var success = await ImportPathToCategoryAsync(path, category.Value, errors);
+                BatchProgress++;
+                if (success)
+                {
+                    imported++;
+                }
             }
+        }
+        finally
+        {
+            IsBatchImporting = false;
+        }
+
+        if (imported > 0)
+        {
+            CommitHistory();
+        }
+        else
+        {
+            CancelHistory();
         }
 
         RefreshSlots();
         await RefreshDraftsAsync();
-        StatusText = $"已导入 {imported} 个素材。";
+        StatusText = $"已导入 {imported} / {paths.Count} 个素材。";
 
         if (errors.Count > 0)
         {
@@ -527,6 +711,177 @@ public partial class CreatorStudioViewModel : PageViewModel
                 issues.Select(issue => $"[{issue.Severity}] {issue.Message}"));
     }
 
+    private void BeginHistory()
+    {
+        _historyBefore = Draft?.Clone();
+    }
+
+    private void CommitHistory()
+    {
+        if (_historyBefore is null)
+        {
+            return;
+        }
+
+        _undo.Push(_historyBefore);
+        _historyBefore = null;
+        _redo.Clear();
+        UpdateHistoryCommands();
+    }
+
+    private void CancelHistory()
+    {
+        _historyBefore = null;
+    }
+
+    private void ClearHistory()
+    {
+        _undo.Clear();
+        _redo.Clear();
+        _historyBefore = null;
+        UpdateHistoryCommands();
+    }
+
+    private async Task RestoreHistoryAsync(
+        Stack<CreatorDraft> source,
+        Stack<CreatorDraft> destination,
+        string message)
+    {
+        if (Draft is null || source.Count == 0)
+        {
+            return;
+        }
+
+        destination.Push(Draft.Clone());
+        Draft = source.Pop().Clone();
+        LoadMetadata(Draft);
+        RefreshSlots();
+        await _studio.SaveDraftAsync(Draft);
+        await RefreshDraftsAsync();
+        UpdateHistoryCommands();
+        StatusText = message;
+    }
+
+    private void UpdateHistoryCommands()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ScheduleAutosave()
+    {
+        if (_suppressAutosave || Draft is null)
+        {
+            return;
+        }
+
+        _autosave.Stop();
+        _autosave.Start();
+    }
+
+    private async void OnAutosaveTick(object? sender, EventArgs e)
+    {
+        _autosave.Stop();
+        if (Draft is null || !SyncMetadata(out _))
+        {
+            return;
+        }
+
+        try
+        {
+            await _studio.SaveDraftAsync(Draft);
+            StatusText = "草稿已自动保存。";
+            await RefreshDraftsAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = "自动保存失败：" + ex.Message;
+        }
+    }
+
+    private void RefreshInstalledThemes()
+    {
+        var selectedId = SelectedInstalledTheme?.ThemeId;
+        InstalledThemes.Clear();
+        foreach (var theme in _session.Themes)
+        {
+            InstalledThemes.Add(theme);
+        }
+
+        SelectedInstalledTheme = InstalledThemes.FirstOrDefault(
+                                   theme => string.Equals(theme.ThemeId, selectedId, StringComparison.OrdinalIgnoreCase))
+                               ?? InstalledThemes.FirstOrDefault();
+    }
+
+    private void LoadEditOptions(CreatorDraftAsset? asset)
+    {
+        var normalization = asset?.Normalization ?? ImageNormalizationOptions.Default;
+        var cleanup = asset?.EdgeCleanup ?? EdgeCleanupOptions.Default;
+
+        PaddingPercentText = (normalization.PaddingRatio * 100).ToString("0.#", CultureInfo.InvariantCulture);
+        ScalePercentText = (normalization.Scale * 100).ToString("0", CultureInfo.InvariantCulture);
+        OffsetXText = (normalization.OffsetX * 100).ToString("0", CultureInfo.InvariantCulture);
+        OffsetYText = (normalization.OffsetY * 100).ToString("0", CultureInfo.InvariantCulture);
+        EdgeStrengthText = (cleanup.Strength * 100).ToString("0", CultureInfo.InvariantCulture);
+    }
+
+    private bool TryBuildEditOptions(
+        out ImageNormalizationOptions normalization,
+        out EdgeCleanupOptions cleanup,
+        out string? error)
+    {
+        normalization = ImageNormalizationOptions.Default;
+        cleanup = EdgeCleanupOptions.Default;
+        error = null;
+
+        if (!TryParseNumber(PaddingPercentText, 0, 40, "留白百分比", out var padding, out error) ||
+            !TryParseNumber(ScalePercentText, 25, 300, "主体缩放百分比", out var scale, out error) ||
+            !TryParseNumber(OffsetXText, -100, 100, "水平偏移", out var offsetX, out error) ||
+            !TryParseNumber(OffsetYText, -100, 100, "垂直偏移", out var offsetY, out error) ||
+            !TryParseNumber(EdgeStrengthText, 0, 100, "边缘处理强度", out var edgeStrength, out error))
+        {
+            return false;
+        }
+
+        normalization = new ImageNormalizationOptions(
+            CanvasSize: 1024,
+            PaddingRatio: padding / 100.0,
+            Scale: scale / 100.0,
+            OffsetX: offsetX / 100.0,
+            OffsetY: offsetY / 100.0,
+            AlphaThreshold: 4);
+
+        cleanup = new EdgeCleanupOptions(
+            Enabled: edgeStrength > 0,
+            Strength: edgeStrength / 100.0,
+            AlphaCutoff: 96,
+            WhiteThreshold: 235,
+            BlackThreshold: 20);
+        return true;
+    }
+
+    private static bool TryParseNumber(
+        string text,
+        double minimum,
+        double maximum,
+        string label,
+        out double value,
+        out string? error)
+    {
+        error = null;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+            value < minimum ||
+            value > maximum)
+        {
+            error = $"{label}必须在 {minimum}–{maximum} 之间。";
+            return false;
+        }
+
+        return true;
+    }
+
     private bool SyncMetadata(out string? error)
     {
         error = null;
@@ -560,13 +915,21 @@ public partial class CreatorStudioViewModel : PageViewModel
 
     private void LoadMetadata(CreatorDraft draft)
     {
-        ThemeId = draft.ThemeId;
-        ThemeName = draft.Name;
-        ThemeAuthor = draft.Author ?? string.Empty;
-        ThemeVersion = draft.Version;
-        ThemeDescription = draft.Description ?? string.Empty;
-        SeasonalTagsText = string.Join(", ", draft.SeasonalTags);
-        HolidayTagsText = string.Join(", ", draft.HolidayTags);
+        _suppressAutosave = true;
+        try
+        {
+            ThemeId = draft.ThemeId;
+            ThemeName = draft.Name;
+            ThemeAuthor = draft.Author ?? string.Empty;
+            ThemeVersion = draft.Version;
+            ThemeDescription = draft.Description ?? string.Empty;
+            SeasonalTagsText = string.Join(", ", draft.SeasonalTags);
+            HolidayTagsText = string.Join(", ", draft.HolidayTags);
+        }
+        finally
+        {
+            _suppressAutosave = false;
+        }
     }
 
     private async Task RefreshDraftsAsync()

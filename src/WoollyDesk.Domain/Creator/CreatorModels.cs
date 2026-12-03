@@ -49,6 +49,20 @@ public sealed record ImageNormalizationOptions(
     public static ImageNormalizationOptions Default { get; } = new();
 }
 
+/// <summary>
+/// 保守的透明边缘清理参数。只处理与透明背景相连的低 alpha/疑似白色或黑色边缘，
+/// 不全局删除白色或浅色主体。
+/// </summary>
+public sealed record EdgeCleanupOptions(
+    bool Enabled = true,
+    double Strength = 0.35,
+    byte AlphaCutoff = 96,
+    byte WhiteThreshold = 235,
+    byte BlackThreshold = 20)
+{
+    public static EdgeCleanupOptions Default { get; } = new();
+}
+
 public sealed record IcoEncodeResult(
     bool Success,
     string? Error,
@@ -61,7 +75,12 @@ public sealed record CreatorDraftAsset(
     string ProcessedPngRelativePath,
     string IcoRelativePath,
     string SourceFileName,
-    IconQualityReport Quality);
+    IconQualityReport Quality)
+{
+    public ImageNormalizationOptions Normalization { get; init; } = ImageNormalizationOptions.Default;
+
+    public EdgeCleanupOptions EdgeCleanup { get; init; } = EdgeCleanupOptions.Default;
+}
 
 public sealed class CreatorDraft
 {
@@ -87,6 +106,29 @@ public sealed class CreatorDraft
     public DateTimeOffset UpdatedUtc { get; set; } = DateTimeOffset.UtcNow;
 
     public bool HasAnyCategory => Categories.Count > 0;
+
+    public CreatorDraft Clone() => new()
+    {
+        DraftId = DraftId,
+        ThemeId = ThemeId,
+        Name = Name,
+        Version = Version,
+        Author = Author,
+        Description = Description,
+        SeasonalTags = [.. SeasonalTags],
+        HolidayTags = [.. HolidayTags],
+        Categories = Categories.ToDictionary(
+            static pair => pair.Key,
+            static pair => pair.Value with
+            {
+                Quality = pair.Value.Quality with
+                {
+                    Issues = [.. pair.Value.Quality.Issues],
+                },
+            },
+            StringComparer.OrdinalIgnoreCase),
+        UpdatedUtc = UpdatedUtc,
+    };
 }
 
 public sealed record CreatorDraftSummary(

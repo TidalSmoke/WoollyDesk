@@ -78,6 +78,79 @@ public sealed class CreatorStudioTests
     }
 
     [Fact]
+    public async Task EdgeCleanup_ReducesWhiteHaloWithoutRemovingWhiteSubject()
+    {
+        using var temp = new TemporaryDirectory("creator-halo");
+        var service = CreateImageService();
+        var baseline = Path.Combine(temp.Path, "baseline.png");
+        var cleaned = Path.Combine(temp.Path, "cleaned.png");
+
+        await service.NormalizeAsync(
+            Asset("white-halo.png"),
+            baseline,
+            ImageNormalizationOptions.Default,
+            new EdgeCleanupOptions(Enabled: false));
+        await service.NormalizeAsync(
+            Asset("white-halo.png"),
+            cleaned,
+            ImageNormalizationOptions.Default,
+            new EdgeCleanupOptions(Strength: 1.0, AlphaCutoff: 128));
+
+        var baselineReport = await service.AnalyzeAsync(baseline);
+        var cleanedReport = await service.AnalyzeAsync(cleaned);
+
+        Assert.True(cleanedReport.SemiTransparentRatio < baselineReport.SemiTransparentRatio);
+
+        // 白色主体本身仍应保留，只清理透明边缘。
+        var bunny = Path.Combine(temp.Path, "bunny.png");
+        await service.NormalizeAsync(
+            Asset("bunny.png"),
+            bunny,
+            ImageNormalizationOptions.Default,
+            new EdgeCleanupOptions(Strength: 1.0, AlphaCutoff: 128));
+        var bunnyReport = await service.AnalyzeAsync(bunny);
+        Assert.True(bunnyReport.CanUse);
+        Assert.True(bunnyReport.SubjectBounds is { Width: > 200 });
+    }
+
+    [Fact]
+    public async Task Reprocess_UsesSourceAndPersistsParameters()
+    {
+        using var workspace = new TestWorkspace("creator-reprocess");
+        var images = CreateImageService();
+        var drafts = new FileSystemCreatorDraftStore(workspace.Paths);
+        var packager = new CreatorThemePackager(workspace.Paths, drafts, images);
+        var installer = new SecureZipThemeInstaller(workspace.Paths, NullLogger<SecureZipThemeInstaller>.Instance);
+        var studio = new CreatorStudioService(
+            images,
+            drafts,
+            packager,
+            installer,
+            NullLogger<CreatorStudioService>.Instance);
+
+        var draft = await studio.CreateDraftAsync("reprocess");
+        var imported = await studio.ImportAssetAsync(draft, CategoryId.Study, Asset("bunny.png"));
+        Assert.True(imported.Success, imported.Error);
+        var before = Assert.Single(draft.Categories).Value;
+
+        var options = new ImageNormalizationOptions(PaddingRatio: 0.16, Scale: 0.8);
+        var reprocessed = await studio.ReprocessAssetAsync(
+            draft,
+            CategoryId.Study,
+            options,
+            new EdgeCleanupOptions(Strength: 0.8, AlphaCutoff: 128));
+
+        Assert.True(reprocessed.Success, reprocessed.Error);
+        var after = Assert.Single(draft.Categories).Value;
+        Assert.Equal(options, after.Normalization);
+        Assert.Equal(0.8, after.EdgeCleanup.Strength);
+        Assert.Equal(before.SourceRelativePath, after.SourceRelativePath);
+        Assert.NotEqual(before.ProcessedPngRelativePath, after.ProcessedPngRelativePath);
+        Assert.True(File.Exists(studio.ResolveDraftPath(draft, before.ProcessedPngRelativePath)));
+        Assert.True(File.Exists(studio.ResolveDraftPath(draft, after.ProcessedPngRelativePath)));
+    }
+
+    [Fact]
     public async Task Analyze_FullyTransparentPng_IsRejected()
     {
         var service = CreateImageService();
@@ -202,6 +275,37 @@ public sealed class CreatorStudioTests
         Assert.True(imported.Success, imported.Error);
         Assert.Equal(10, imported.Theme!.Manifest.Categories.Count);
         Assert.Equal("1.0", imported.Theme.Manifest.SchemaVersion);
+    }
+
+    [Fact]
+    public async Task CreateDraftFromInstalledTheme_CopiesCategoriesWithoutOverwritingTheme()
+    {
+        using var workspace = new TestWorkspace("creator-edit-theme");
+        var sourceRoot = workspace.InstallTestTheme("source-theme");
+        Directory.CreateDirectory(Path.Combine(sourceRoot, "png"));
+        File.Copy(Asset("bunny.png"), Path.Combine(sourceRoot, "png", "folder_study.png"), overwrite: true);
+        var repository = new FileSystemThemeRepository(workspace.Paths);
+        var sourceTheme = await repository.GetAsync("source-theme");
+        Assert.NotNull(sourceTheme);
+
+        var images = CreateImageService();
+        var drafts = new FileSystemCreatorDraftStore(workspace.Paths);
+        var packager = new CreatorThemePackager(workspace.Paths, drafts, images);
+        var installer = new SecureZipThemeInstaller(workspace.Paths, NullLogger<SecureZipThemeInstaller>.Instance);
+        var studio = new CreatorStudioService(
+            images,
+            drafts,
+            packager,
+            installer,
+            NullLogger<CreatorStudioService>.Instance);
+
+        var draft = await studio.CreateDraftFromThemeAsync(sourceTheme!);
+
+        Assert.Equal("source-theme-custom", draft.ThemeId);
+        Assert.Contains("source-theme", draft.Name);
+        Assert.Single(draft.Categories);
+        Assert.NotNull(await repository.GetAsync("source-theme"));
+        Assert.True(File.Exists(studio.ResolveDraftPath(draft, Assert.Single(draft.Categories).Value.ProcessedPngRelativePath)));
     }
 
     [Fact]

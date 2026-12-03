@@ -42,12 +42,20 @@ public sealed class CreatorImageService : ICreatorImageService
         string destinationPng,
         ImageNormalizationOptions options,
         CancellationToken cancellationToken = default) =>
+        NormalizeAsync(sourcePath, destinationPng, options, null, cancellationToken);
+
+    public Task NormalizeAsync(
+        string sourcePath,
+        string destinationPng,
+        ImageNormalizationOptions options,
+        EdgeCleanupOptions? edgeCleanup,
+        CancellationToken cancellationToken = default) =>
         Task.Run(
             () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ValidateSource(sourcePath);
-                _normalizer.Normalize(sourcePath, destinationPng, options);
+                _normalizer.Normalize(sourcePath, destinationPng, options, edgeCleanup);
             },
             cancellationToken);
 

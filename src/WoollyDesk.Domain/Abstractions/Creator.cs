@@ -14,6 +14,13 @@ public interface ICreatorImageService
         ImageNormalizationOptions options,
         CancellationToken cancellationToken = default);
 
+    Task NormalizeAsync(
+        string sourcePath,
+        string destinationPng,
+        ImageNormalizationOptions options,
+        EdgeCleanupOptions? edgeCleanup,
+        CancellationToken cancellationToken = default);
+
     /// <summary>从标准化 PNG 生成 16/24/32/48/64/128/256 七层 ICO。</summary>
     Task<IcoEncodeResult> EncodeIcoAsync(
         string normalizedPng,
