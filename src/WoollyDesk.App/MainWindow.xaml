@@ -26,6 +26,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <StackPanel Orientation="Horizontal">
@@ -64,7 +65,27 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <Border Grid.Row="2" Background="White" CornerRadius="14" Padding="14,12">
+                <ItemsControl Grid.Row="2" ItemsSource="{Binding Widgets}" Margin="-3,8,-3,10">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Title}"
+                                    Style="{StaticResource SecondaryButtonStyle}" Margin="3,0" Padding="6,9">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets"
+                                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding Title}" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Grid.Row="3" Background="White" CornerRadius="14" Padding="14,12">
                     <StackPanel>
                         <TextBlock Text="只读安全" FontSize="11.5" FontWeight="SemiBold" Foreground="#4E6B58" />
                         <TextBlock Text="不移动、不删除、不重命名任何用户文件。"

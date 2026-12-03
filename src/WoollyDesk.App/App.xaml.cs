@@ -137,6 +137,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IconPreviewService>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<NavigationService>();
+        services.AddSingleton(new DesktopWidget("专注钟", "\uE916", () => new Views.FocusTimerWindow()));
         services.AddSingleton<OverviewViewModel>();
         services.AddSingleton<DesktopViewModel>();
         services.AddSingleton<AiMatchViewModel>();
