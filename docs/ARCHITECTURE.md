@@ -260,16 +260,20 @@ HistoryViewModel（类型/状态筛选、关键词、页码）
 CreatorStudioViewModel
   → CreatorStudioService（导入/质量检测/标准化/草稿/导出/安装编排）
        → ICreatorImageService（Infrastructure/Imaging，CPU 线程池）
-            IconQualityAnalyzer → ImageNormalizer → MultiSizeIcoEncoder
+            IconQualityAnalyzer → ImageNormalizer → AlphaEdgeProcessor → MultiSizeIcoEncoder
        → ICreatorDraftStore（CreatorDrafts/<draftId>/draft.json + Sources/Processed）
+       → CreatorEditOptions（留白/缩放/偏移/边缘强度，非破坏性重处理）
+       → CreatorDraft.Clone（撤销/重做内存快照）
        → ICreatorThemePackager（Staging → theme.json + ico/png/previews → ZIP）
        → IThemeInstaller（现有 SecureZipThemeInstaller，重新校验并安装）
 ```
 
 - 图像解码/编码使用 WPF `BitmapDecoder`/`PngBitmapEncoder`，不引入第三方图像库。
 - 标准化与缩放使用预乘 alpha；输出 1024×1024 透明 PNG。
+- `AlphaEdgeProcessor` 只清理与透明背景相连的低 alpha 白/黑边缘，不全局删除白色主体。
+- 参数化重处理从草稿 `Sources` 重新生成带唯一文件名的 PNG/ICO，旧处理结果保留，支持撤销/重做。
 - ICO 七层均为真实 PNG 图层；编码后调用 `IcoValidator`。
-- 草稿与正式主题分离；安装后资源仍不可变，同 ID+版本拒绝覆盖。
+- 草稿与正式主题分离；支持从已安装主题复制草稿，原主题版本不覆盖。
 - 创作流程不调用 `WindowsIconEngine`，不触碰真实桌面。
 
 ### 4.12 运行机制（V0.5）

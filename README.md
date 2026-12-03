@@ -36,7 +36,7 @@
 | V0.6 | 内置 GitHub Releases 更新检查、启动提示、版本与发布页入口 | ✅ |
 | V0.7 | 全局桌面图标大小调整、原值备份与恢复 | ✅ |
 | V0.8 | 历史记录类型/状态筛选、关键词搜索、分页；进程启动参数加固 | ✅ |
-| V0.9 | Creator Studio：PNG/ICO 导入、质量检测、标准化、七尺寸 ICO、主题打包与安装 | 🚧 P0 完成，未发布 |
+| V0.9 | Creator Studio：P0 创作闭环 + P1 边缘清理/参数化编辑/撤销/自动保存/编辑已有主题 | 🚧 P0+P1 完成，未发布 |
 
 ---
 
@@ -79,7 +79,7 @@
 - 低频检查：启动 + 30 分钟一次，只做日历判断；需要时复用事务引擎。
 - 单实例运行；系统关机/注销时正确退出，不残留托盘图标。
 
-### Creator Studio 主题创作工坊（V0.9 P0）
+### Creator Studio 主题创作工坊（V0.9 P0 + P1）
 
 - 主导航新增「创作工坊」页面，离线可用，不修改真实桌面。
 - 导入 PNG/ICO，按文件名推荐十个标准分类；无法识别或冲突时要求手动选择。
@@ -89,7 +89,8 @@
 - 支持部分/完整主题；生成 `theme.json`、`png/`、`ico/`、`previews/`、`README.txt`。
 - 导出 ZIP 后使用现有 `SecureZipThemeInstaller` 重新导入验证；安装到主题库不自动应用桌面。
 - 草稿保存到 `%LOCALAPPDATA%\WoollyDesk\CreatorDrafts`，原始素材复制保存，不移动用户文件。
-- P1 暂未实现：白边/光圈自动修复、参数化编辑/撤销、批量处理、编辑已有主题、季节衍生主题。
+- P1 已实现：保守透明边缘清理（白/黑疑似光圈）、留白/缩放/偏移/边缘强度参数、非破坏性重新处理、撤销/重做、草稿自动保存、批量导入进度、从已安装主题创建草稿。
+- P2 未实现：独立个人图标库、自定义分类、手动画笔擦除、ONNX 本地 AI 背景分离、AI 提示词/图像生成。
 
 ### 已合并的主线功能（V0.9 分支集成）
 
@@ -181,7 +182,7 @@ dotnet test WoollyDesk.slnx
 dotnet publish src\WoollyDesk.App\WoollyDesk.App.csproj -c Release -r win-x64 --self-contained true -o publish\portable
 ```
 
-实际结果：**240 / 240 自动化测试通过**（Domain 62、Windows 81、Application 87、P0 安全 10）。
+实际结果：**243 / 243 自动化测试通过**（Domain 62、Windows 84、Application 87、P0 安全 10）。
 
 ### 自动发布
 

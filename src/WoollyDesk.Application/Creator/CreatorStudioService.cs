@@ -131,6 +131,7 @@ public sealed class CreatorStudioService
         CategoryId category,
         string sourcePath,
         ImageNormalizationOptions? options = null,
+        EdgeCleanupOptions? edgeCleanup = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -173,9 +174,11 @@ public sealed class CreatorStudioService
                 null);
         }
 
-        var sourceCopy = Path.Combine(sources, key + extension);
-        var processedPng = Path.Combine(processed, key + ".png");
-        var processedIco = Path.Combine(processed, key + ".ico");
+        // 替换已有分类时使用新文件名，保证撤销仍能指回旧素材。
+        var suffix = draft.Categories.ContainsKey(key) ? "-" + Guid.NewGuid().ToString("N") : string.Empty;
+        var sourceCopy = Path.Combine(sources, key + suffix + extension);
+        var processedPng = Path.Combine(processed, key + suffix + ".png");
+        var processedIco = Path.Combine(processed, key + suffix + ".ico");
 
         try
         {
@@ -184,10 +187,13 @@ public sealed class CreatorStudioService
                 File.Copy(sourcePath, sourceCopy, overwrite: true);
             }
 
+            var normalization = options ?? ImageNormalizationOptions.Default;
+            var cleanup = edgeCleanup ?? EdgeCleanupOptions.Default;
             await _images.NormalizeAsync(
                 sourceCopy,
                 processedPng,
-                options ?? ImageNormalizationOptions.Default,
+                normalization,
+                cleanup,
                 cancellationToken);
 
             var ico = await _images.EncodeIcoAsync(processedPng, processedIco, cancellationToken);
@@ -203,7 +209,11 @@ public sealed class CreatorStudioService
                 ToRelative(draftRoot, processedPng),
                 ToRelative(draftRoot, processedIco),
                 Path.GetFileName(sourcePath),
-                quality);
+                quality)
+            {
+                Normalization = normalization,
+                EdgeCleanup = cleanup,
+            };
 
             draft.Categories[key] = asset;
             await _drafts.SaveAsync(draft, cancellationToken);
@@ -218,6 +228,153 @@ public sealed class CreatorStudioService
             _logger.LogWarning(ex, "素材导入失败：{Path}", sourcePath);
             return new CreatorAssetResult(false, "素材导入失败：" + ex.Message, category, null);
         }
+    }
+
+    public async Task<CreatorAssetResult> ReprocessAssetAsync(
+        CreatorDraft draft,
+        CategoryId category,
+        ImageNormalizationOptions options,
+        EdgeCleanupOptions edgeCleanup,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var key = CategoryCatalog.ToKey(category);
+        if (!draft.Categories.TryGetValue(key, out var asset))
+        {
+            return new CreatorAssetResult(false, "该分类还没有素材。", category, null);
+        }
+
+        string source;
+        string oldProcessedPng;
+        string oldProcessedIco;
+        try
+        {
+            source = ResolveDraftPath(draft, asset.SourceRelativePath);
+            oldProcessedPng = ResolveDraftPath(draft, asset.ProcessedPngRelativePath);
+            oldProcessedIco = ResolveDraftPath(draft, asset.IcoRelativePath);
+        }
+        catch (Exception ex)
+        {
+            return new CreatorAssetResult(false, "草稿资源路径无效：" + ex.Message, category, null);
+        }
+
+        var suffix = "-" + Guid.NewGuid().ToString("N");
+        var processedPng = Path.Combine(
+            Path.GetDirectoryName(oldProcessedPng)!,
+            Path.GetFileNameWithoutExtension(oldProcessedPng) + suffix + ".png");
+        var processedIco = Path.Combine(
+            Path.GetDirectoryName(oldProcessedIco)!,
+            Path.GetFileNameWithoutExtension(oldProcessedIco) + suffix + ".ico");
+
+        try
+        {
+            var quality = await _images.AnalyzeAsync(source, cancellationToken);
+            if (!quality.CanUse)
+            {
+                return new CreatorAssetResult(false, "源素材已不可用，无法重新处理。", category, null);
+            }
+
+            try
+            {
+                await _images.NormalizeAsync(source, processedPng, options, edgeCleanup, cancellationToken);
+                var ico = await _images.EncodeIcoAsync(processedPng, processedIco, cancellationToken);
+                if (!ico.Success)
+                {
+                    TryDelete(processedPng);
+                    return new CreatorAssetResult(false, ico.Error ?? "ICO 编码失败。", category, null);
+                }
+            }
+            catch
+            {
+                TryDelete(processedPng);
+                TryDelete(processedIco);
+                throw;
+            }
+
+            var updated = asset with
+            {
+                Quality = quality,
+                ProcessedPngRelativePath = ToRelative(_drafts.GetDraftDirectory(draft.DraftId), processedPng),
+                IcoRelativePath = ToRelative(_drafts.GetDraftDirectory(draft.DraftId), processedIco),
+                Normalization = options,
+                EdgeCleanup = edgeCleanup,
+            };
+            draft.Categories[key] = updated;
+            await _drafts.SaveAsync(draft, cancellationToken);
+            return new CreatorAssetResult(true, null, category, updated);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _logger.LogWarning(ex, "重新处理素材失败：{Category}", category);
+            return new CreatorAssetResult(false, "重新处理失败：" + ex.Message, category, null);
+        }
+    }
+
+    public async Task<CreatorDraft> CreateDraftFromThemeAsync(
+        InstalledTheme theme,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var draft = await CreateDraftAsync(theme.Name + " 创作版", cancellationToken);
+        draft.ThemeId = Slug(theme.ThemeId + "-custom");
+        draft.Name = theme.Name + " 创作版";
+        draft.Version = "1.0.0";
+        draft.Author = theme.Manifest.Author;
+        draft.Description = theme.Manifest.Description;
+        draft.SeasonalTags = [.. theme.Manifest.SeasonalTags];
+        draft.HolidayTags = [.. theme.Manifest.HolidayTags];
+
+        foreach (var (key, relative) in theme.Manifest.Categories)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!CategoryCatalog.TryParse(key, out var category))
+            {
+                continue;
+            }
+
+            var pngRelative = $"png/folder_{CategoryCatalog.ToKey(category)}.png";
+            var candidates = new[] { pngRelative, relative };
+            string? source = null;
+            foreach (var candidate in candidates)
+            {
+                if (!PathSafety.IsSafeZipEntryName(candidate))
+                {
+                    continue;
+                }
+
+                var full = Path.GetFullPath(
+                    Path.Combine(theme.InstallPath, candidate.Replace('/', Path.DirectorySeparatorChar)));
+                if (PathSafety.IsPathWithin(full, theme.InstallPath) && File.Exists(full))
+                {
+                    source = full;
+                    break;
+                }
+            }
+
+            if (source is null)
+            {
+                continue;
+            }
+
+            var imported = await ImportAssetAsync(
+                draft,
+                category,
+                source,
+                ImageNormalizationOptions.Default,
+                EdgeCleanupOptions.Default,
+                cancellationToken);
+            if (!imported.Success)
+            {
+                _logger.LogWarning("从主题复制分类失败：{Theme} {Category} {Error}", theme.ThemeId, key, imported.Error);
+            }
+        }
+
+        await _drafts.SaveAsync(draft, cancellationToken);
+        return draft;
     }
 
     public Task<CreatorAssetResult> RemoveAssetAsync(

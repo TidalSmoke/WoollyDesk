@@ -19,12 +19,12 @@
                 <Button Content="新建主题" Command="{Binding NewDraftCommand}"
                         Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0"
                         AutomationProperties.AutomationId="CreatorNewDraftButton" />
-                <Button Content="编辑已有主题（P1）" IsEnabled="False"
+                <Button Content="编辑已有主题" Command="{Binding EditInstalledThemeCommand}"
                         Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,0"
-                        ToolTip="P1 阶段实现：从已安装主题复制草稿" />
-                <Button Content="批量素材处理（P1）" IsEnabled="False"
+                        ToolTip="从已安装主题复制一份草稿，另存为新主题" />
+                <Button Content="批量导入素材" Command="{Binding ImportFilesCommand}"
                         Style="{StaticResource GhostButtonStyle}" Margin="4,0,0,0"
-                        ToolTip="P1 阶段实现：统一参数批量导出" />
+                        ToolTip="一次选择多个 PNG/ICO，按文件名推荐分类" />
             </StackPanel>
             <TextBlock Text="离线创作 · 不会修改真实桌面"
                        FontSize="11" Foreground="{StaticResource MutedBrush}"
@@ -35,7 +35,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="252" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="318" />
+                <ColumnDefinition Width="342" />
             </Grid.ColumnDefinitions>
 
             <!-- 左：主题信息与最近草稿 -->
@@ -63,6 +63,15 @@
                         <TextBox Text="{Binding SeasonalTagsText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" />
                         <TextBlock Text="节日标签（逗号分隔）" Style="{StaticResource FieldLabelStyle}" />
                         <TextBox Text="{Binding HolidayTagsText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" />
+
+                        <TextBlock Text="从已安装主题创建草稿" Style="{StaticResource FieldLabelStyle}" Margin="2,18,0,6" />
+                        <ComboBox ItemsSource="{Binding InstalledThemes}"
+                                  SelectedItem="{Binding SelectedInstalledTheme}"
+                                  DisplayMemberPath="Name"
+                                  Style="{StaticResource ComboBoxStyle}" />
+                        <Button Content="复制为主题草稿" Command="{Binding EditInstalledThemeCommand}"
+                                Style="{StaticResource GhostButtonStyle}" Margin="0,6,0,0"
+                                HorizontalAlignment="Left" />
 
                         <TextBlock Text="最近草稿" Style="{StaticResource FieldLabelStyle}" Margin="2,18,0,6" />
                         <ItemsControl ItemsSource="{Binding RecentDrafts}">
@@ -178,6 +187,57 @@
                                       Style="{StaticResource ComboBoxStyle}" Width="110" Margin="10,0,0,0" />
                         </StackPanel>
 
+                        <TextBlock Text="处理参数（非破坏性）" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{StaticResource InkBrush}" Margin="0,14,0,2" />
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="78" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="78" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="留白 %" Style="{StaticResource FieldLabelStyle}" Margin="0,4,4,4" />
+                            <TextBox Grid.Column="1" Text="{Binding PaddingPercentText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InputTextBoxStyle}" Margin="0,0,8,4" />
+                            <TextBlock Grid.Column="2" Text="缩放 %" Style="{StaticResource FieldLabelStyle}" Margin="0,4,4,4" />
+                            <TextBox Grid.Column="3" Text="{Binding ScalePercentText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InputTextBoxStyle}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="1" Text="水平偏移" Style="{StaticResource FieldLabelStyle}" Margin="0,4,4,4" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OffsetXText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InputTextBoxStyle}" Margin="0,0,8,4" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="垂直偏移" Style="{StaticResource FieldLabelStyle}" Margin="0,4,4,4" />
+                            <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding OffsetYText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InputTextBoxStyle}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="2" Text="边缘强度 %" Style="{StaticResource FieldLabelStyle}" Margin="0,4,4,4" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding EdgeStrengthText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InputTextBoxStyle}" Margin="0,0,8,4" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" Text="仅透明边缘"
+                                       FontSize="9.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="只清理与透明背景相连的低 alpha 白/黑边缘，不全局删除白色主体。"
+                                   FontSize="9.5" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Content="应用参数" Command="{Binding ApplyEditCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    IsEnabled="{Binding HasAsset}" />
+                            <Button Content="恢复默认" Command="{Binding ResetEditCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="{Binding HasAsset}" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <Button Content="撤销" Command="{Binding UndoCommand}"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    IsEnabled="{Binding CanUndo}" />
+                            <Button Content="重做" Command="{Binding RedoCommand}"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    IsEnabled="{Binding CanRedo}" />
+                        </StackPanel>
+
                         <TextBlock Text="质量报告" FontSize="11" FontWeight="SemiBold"
                                    Foreground="{StaticResource InkBrush}" Margin="0,16,0,4" />
                         <Border Background="#FBF7EC" CornerRadius="10" Padding="10">
@@ -213,6 +273,12 @@
                 <Button Content="安装至主题库" Command="{Binding InstallCommand}"
                         Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
                         ToolTip="先导出主题 ZIP，再安装到主题库" />
+                <ProgressBar Width="100" Height="6" Margin="10,0,0,0" VerticalAlignment="Center"
+                             Minimum="0" Maximum="{Binding BatchTotal}" Value="{Binding BatchProgress}"
+                             Visibility="{Binding IsBatchImporting, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding BatchSummaryText}" FontSize="10.5"
+                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                           Visibility="{Binding IsBatchImporting, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding StatusText}" FontSize="10.5" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
             </StackPanel>

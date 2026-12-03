@@ -34,6 +34,8 @@ public sealed class ThemeManifest
 
 public sealed class InstalledTheme
 {
+    public override string ToString() => Name;
+
     public required string ThemeId { get; init; }
 
     public required string Name { get; init; }

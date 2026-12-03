@@ -8,7 +8,11 @@ namespace WoollyDesk.Infrastructure.Imaging;
 /// </summary>
 public sealed class ImageNormalizer
 {
-    public void Normalize(string sourcePath, string destinationPng, ImageNormalizationOptions options)
+    public void Normalize(
+        string sourcePath,
+        string destinationPng,
+        ImageNormalizationOptions options,
+        EdgeCleanupOptions? edgeCleanup = null)
     {
         var canvasSize = Math.Clamp(options.CanvasSize, 256, 2048);
         var padding = Math.Clamp(options.PaddingRatio, 0, 0.45);
@@ -36,6 +40,12 @@ public sealed class ImageNormalizer
 
         var canvas = new ImagePixelBuffer(canvasSize, canvasSize);
         canvas.Blend(target, left, top);
+
+        if (edgeCleanup is { Enabled: true, Strength: > 0 })
+        {
+            new AlphaEdgeProcessor().Apply(canvas, edgeCleanup);
+        }
+
         ImageCodec.SavePng(canvas, destinationPng);
     }
 
