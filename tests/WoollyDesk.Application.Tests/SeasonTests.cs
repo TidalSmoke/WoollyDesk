@@ -31,6 +31,61 @@ public sealed class SeasonTests
         Assert.Equal(expected, rule!.Season);
     }
 
+    [Theory]
+    [InlineData(2025, 1, 29, LunarHoliday.SpringFestival)]
+    [InlineData(2025, 5, 31, LunarHoliday.DragonBoat)]
+    [InlineData(2025, 10, 6, LunarHoliday.MidAutumn)]
+    [InlineData(2026, 2, 17, LunarHoliday.SpringFestival)]
+    [InlineData(2026, 6, 19, LunarHoliday.DragonBoat)]
+    [InlineData(2026, 9, 25, LunarHoliday.MidAutumn)]
+    public void LunarHoliday_UsesTheCorrectGregorianDate(int year, int month, int day, LunarHoliday holiday)
+    {
+        var date = new DateOnly(year, month, day);
+        var rule = new HolidayRule("lunar", "农历节日", 1, 1, 1, 1, "holiday-theme") { LunarHoliday = holiday };
+
+        Assert.Equal(date, SeasonCalendar.ResolveLunarHolidayDate(year, holiday));
+        Assert.Equal(rule, SeasonCalendar.ResolveHoliday(date, [rule]));
+        Assert.Null(SeasonCalendar.ResolveHoliday(date.AddDays(-1), [rule]));
+        Assert.Null(SeasonCalendar.ResolveHoliday(date.AddDays(1), [rule]));
+    }
+
+    [Fact]
+    public void DragonBoat_MatchesTheRegularFifthMonthOnly()
+    {
+        var calendar = new System.Globalization.ChineseLunisolarCalendar();
+        const int year = 2009;
+        var leapMonth = calendar.GetLeapMonth(year);
+        Assert.Equal(6, leapMonth);
+
+        var leapDay = DateOnly.FromDateTime(calendar.ToDateTime(year, leapMonth, 5, 0, 0, 0, 0));
+        var rule = new HolidayRule("dragon-boat", "端午", 1, 1, 1, 1, "holiday-theme")
+        {
+            LunarHoliday = LunarHoliday.DragonBoat,
+        };
+        Assert.Null(SeasonCalendar.ResolveHoliday(leapDay, [rule]));
+        Assert.Null(SeasonCalendar.ResolveLunarHolidayDate(2200, LunarHoliday.DragonBoat));
+    }
+
+    [Fact]
+    public async Task LunarHoliday_PersistsAlongsideFixedGregorianRules()
+    {
+        using var workspace = new TestWorkspace("lunar-holiday");
+        workspace.InstallTestTheme("lunar-theme");
+        workspace.InstallTestTheme("fixed-theme");
+        var harness = SessionHarnessFactory.Create(workspace);
+        var service = CreateService(workspace, harness);
+        var lunar = new HolidayRule("lunar", "春节", 1, 1, 1, 1, "lunar-theme")
+        {
+            LunarHoliday = LunarHoliday.SpringFestival,
+        };
+        var fixedRule = new HolidayRule("fixed", "元旦", 1, 1, 1, 1, "fixed-theme");
+        await service.SaveHolidaysAsync([lunar, fixedRule]);
+
+        Assert.Equal(new[] { lunar, fixedRule }, await service.GetHolidaysAsync());
+        Assert.Equal("lunar-theme", (await service.EvaluateAsync(new DateOnly(2026, 2, 17))).TargetThemeId);
+        Assert.Equal("fixed-theme", (await service.EvaluateAsync(new DateOnly(2026, 1, 1))).TargetThemeId);
+    }
+
     [Fact]
     public void CustomRule_SupportsCrossYearRange()
     {
