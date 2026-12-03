@@ -177,10 +177,17 @@ public sealed class RuntimeController : IDisposable
 
     public void ExitApplication()
     {
+        // OnMainWindowClose 会退出应用并释放托盘。直接 Shutdown 会忽略
+        // Closing 的取消请求，导致便签保存失败时无法返回编辑。
         _exiting = true;
-        DisposeTray();
-        _timer?.Stop();
-        System.Windows.Application.Current?.Shutdown();
+        try
+        {
+            _window?.Close();
+        }
+        finally
+        {
+            _exiting = false;
+        }
     }
 
     private void CreateTray()
