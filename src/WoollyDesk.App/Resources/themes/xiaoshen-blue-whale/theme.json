@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "id": "xiaoshen-blue-whale",
+  "name": "小深 · 蓝鲸日常",
+  "version": "1.0.0",
+  "author": "WWK-HUB",
+  "description": "十款小深 Q 版文件夹图标，含透明 PNG、七尺寸 ICO 和明暗预览。",
+  "categories": {
+    "study": "ico/folder_study.ico",
+    "project": "ico/folder_project.ico",
+    "games": "ico/folder_games.ico",
+    "tools": "ico/folder_tools.ico",
+    "documents": "ico/folder_documents.ico",
+    "art": "ico/folder_art.ico",
+    "music": "ico/folder_music.ico",
+    "video": "ico/folder_video.ico",
+    "collection": "ico/folder_collection.ico",
+    "temporary": "ico/folder_temporary.ico"
+  },
+  "preview_light": "previews/light.png",
+  "preview_dark": "previews/dark.png",
+  "seasonal_tags": [],
+  "holiday_tags": []
+}

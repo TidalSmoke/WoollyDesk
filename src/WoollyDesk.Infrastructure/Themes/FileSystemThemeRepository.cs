@@ -130,7 +130,7 @@ public sealed class FileSystemThemeRepository : IThemeRepository
             InstallPath = installPath,
             Manifest = manifest,
             InstalledUtc = SafeInstallTime(installPath),
-            IsBuiltIn = string.Equals(manifest.Id, BuiltInThemes.WoollyCottage, StringComparison.OrdinalIgnoreCase),
+            IsBuiltIn = BuiltInThemes.Contains(manifest.Id),
             PreviewLightPath = ResolvePreview(manifest.PreviewLight),
             PreviewDarkPath = ResolvePreview(manifest.PreviewDark),
         };
@@ -155,4 +155,9 @@ public sealed class FileSystemThemeRepository : IThemeRepository
 public static class BuiltInThemes
 {
     public const string WoollyCottage = "woolly-cottage";
+    public const string XiaoShenBlueWhale = "xiaoshen-blue-whale";
+
+    public static IReadOnlyList<string> Ids { get; } = Array.AsReadOnly(new[] { WoollyCottage, XiaoShenBlueWhale });
+
+    public static bool Contains(string themeId) => Ids.Contains(themeId, StringComparer.OrdinalIgnoreCase);
 }

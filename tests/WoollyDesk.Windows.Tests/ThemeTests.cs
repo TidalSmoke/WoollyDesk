@@ -95,6 +95,45 @@ public sealed class ThemeTests
     }
 
     [Fact]
+    public async Task XiaoShenTheme_SeedsAlongsideWoollyCottage_WithAllIconSizes()
+    {
+        using var temp = new TemporaryDirectory("built-in-themes");
+        var repoRoot = RepoLocator.FindRepositoryRoot();
+        Assert.NotNull(repoRoot);
+        var resources = Path.Combine(repoRoot!, "src", "WoollyDesk.App", "Resources", "themes");
+        var paths = new AppPaths(Path.Combine(temp.Path, "data"));
+        var seeder = new BuiltInThemeSeeder(paths, NullLogger<BuiltInThemeSeeder>.Instance);
+        foreach (var id in BuiltInThemes.Ids)
+        {
+            var source = Path.Combine(resources, id);
+            var installed = await seeder.EnsureInstalledAsync(source, id);
+            Assert.NotNull(installed);
+            Assert.Equal(installed, await seeder.EnsureInstalledAsync(source, id));
+        }
+
+        var repository = new FileSystemThemeRepository(paths);
+        var themes = await repository.ListAsync();
+        Assert.Equal(2, themes.Count);
+        Assert.All(themes, theme => Assert.True(theme.IsBuiltIn));
+        var xiaoshen = Assert.Single(themes, theme => theme.ThemeId == BuiltInThemes.XiaoShenBlueWhale);
+        Assert.Equal("小深 · 蓝鲸日常", xiaoshen.Name);
+        Assert.NotNull(xiaoshen.PreviewLightPath);
+        Assert.NotNull(xiaoshen.PreviewDarkPath);
+        Assert.Equal(10, xiaoshen.Manifest.Categories.Count);
+        foreach (var key in xiaoshen.Manifest.Categories.Keys)
+        {
+            var path = await repository.GetIconPathAsync(xiaoshen.ThemeId, key);
+            Assert.NotNull(path);
+            var ico = IcoValidator.Inspect(path);
+            Assert.True(ico.IsValid, ico.Error);
+            Assert.Equal(new[] { 16, 24, 32, 48, 64, 128, 256 }, ico.Sizes);
+
+            var png = PngValidator.Inspect(Path.Combine(xiaoshen.InstallPath, "png", $"folder_{key}.png"));
+            Assert.True(png.IsValid && png.HasAlpha, png.Error);
+        }
+    }
+
+    [Fact]
     public void ThemeValidator_RejectsEscapingCategoryPath()
     {
         using var temp = new TemporaryDirectory("theme-escape");

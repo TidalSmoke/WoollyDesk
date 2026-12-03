@@ -4,14 +4,11 @@ using WoollyDesk.Infrastructure.Storage;
 namespace WoollyDesk.Infrastructure.Themes;
 
 /// <summary>
-/// 首次运行时把随程序发布的“绒绒小屋”主题复制到持久化主题目录。
+/// 首次运行时把随程序发布的内置主题复制到持久化主题目录。
 /// 目标路径不可变（主题 ID + 版本），升级需发布新版本目录。
 /// </summary>
 public sealed class BuiltInThemeSeeder
 {
-    public const string ThemeId = BuiltInThemes.WoollyCottage;
-    public const string Version = "1.0.1";
-
     private readonly AppPaths _paths;
     private readonly ILogger<BuiltInThemeSeeder> _logger;
 
@@ -23,14 +20,18 @@ public sealed class BuiltInThemeSeeder
 
     public Task<string?> EnsureInstalledAsync(
         string sourceDirectory,
+        CancellationToken cancellationToken = default) =>
+        EnsureInstalledAsync(sourceDirectory, BuiltInThemes.WoollyCottage, cancellationToken);
+
+    public Task<string?> EnsureInstalledAsync(
+        string sourceDirectory,
+        string themeId,
         CancellationToken cancellationToken = default)
     {
-        var target = Path.Combine(_paths.ThemesDirectory, ThemeId, Version);
-        var manifestPath = Path.Combine(target, ThemeManifestFile.FileName);
-
-        if (File.Exists(manifestPath))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!BuiltInThemes.Contains(themeId))
         {
-            return Task.FromResult<string?>(target);
+            throw new ArgumentException("未知的内置主题。", nameof(themeId));
         }
 
         if (!Directory.Exists(sourceDirectory))
@@ -46,11 +47,23 @@ public sealed class BuiltInThemeSeeder
             return Task.FromResult<string?>(null);
         }
 
+        if (!string.Equals(manifest.Id, themeId, StringComparison.Ordinal))
+        {
+            _logger.LogError("内置主题清单 ID 与目录不一致：{ThemeId}", themeId);
+            return Task.FromResult<string?>(null);
+        }
+
         var errors = ThemeValidator.Validate(manifest, sourceDirectory);
         if (errors.Count > 0)
         {
             _logger.LogError("内置主题资源校验失败：{Errors}", string.Join(" ", errors));
             return Task.FromResult<string?>(null);
+        }
+
+        var target = Path.Combine(_paths.ThemesDirectory, manifest.Id, manifest.Version);
+        if (File.Exists(Path.Combine(target, ThemeManifestFile.FileName)))
+        {
+            return Task.FromResult<string?>(target);
         }
 
         if (Directory.Exists(target))
@@ -81,8 +94,9 @@ public sealed class BuiltInThemeSeeder
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.Move(staging, target);
-            _logger.LogInformation("已安装内置主题 {ThemeId} {Version} → {Target}", ThemeId, Version, target);
+            _logger.LogInformation("已安装内置主题 {ThemeId} {Version} → {Target}", manifest.Id, manifest.Version, target);
             return Task.FromResult<string?>(target);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
