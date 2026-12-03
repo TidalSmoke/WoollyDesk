@@ -246,6 +246,36 @@ public sealed class AiTests
         Assert.Equal(60, reloaded.TimeoutSeconds);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnalyzeAsync_OnlySendsApprovedFolderNames(bool approveOne)
+    {
+        var client = new FakeAiClient(input => new AiClassificationItem(input.FolderId, "study", 0.9, "测试"));
+        var service = CreateService(client, enabled: true, hasKey: true);
+        var result = await service.AnalyzeAsync(
+            [Folder("1", "zzz-2026"), Folder("2", "qqq-2026"), Folder("3", "学习")],
+            selectAiFolders: (provider, folders) =>
+            {
+                Assert.Contains("https://api.deepseek.com", provider);
+                Assert.Equal(new[] { "1", "2" }, folders.Select(static folder => folder.FolderId));
+                IReadOnlySet<string> approved = approveOne ? new HashSet<string> { "1" } : new HashSet<string>();
+                return Task.FromResult(approved);
+            });
+
+        Assert.Equal(approveOne, result.AiAttempted);
+        Assert.Null(result.Suggestions.Single(suggestion => suggestion.FolderId == "2").Category);
+        Assert.NotNull(result.Suggestions.Single(suggestion => suggestion.FolderId == "3").Category);
+        if (approveOne)
+        {
+            Assert.Equal("zzz-2026", Assert.Single(Assert.Single(client.Batches)).FolderName);
+        }
+        else
+        {
+            Assert.Empty(client.Batches);
+        }
+    }
+
     private static AiMatchingService CreateService(FakeAiClient client, bool enabled, bool hasKey)
     {
         var config = AiProviderCatalog.DefaultFor(AiProviderCatalog.DeepSeekId) with
